@@ -10,7 +10,7 @@ ObjC.import('Cocoa');
 let app, handler, delegate = {};               // delegate: what to do when the window or text changes
 const actions = {};       // tag -> what to do without closing the window
 const CLOSE = 1, RETRY = 2, COPY = 3, SETTINGS = 4, CONNECT = 5, PREVIOUS = 6, NEXT = 7, EDIT = 8, PICK = 9,
-  NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13, VIEW = 14, ORIGINAL = 15, PICK_LANGUAGE = 16, TOGGLE = 17;
+  NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13, VIEW = 14, ORIGINAL = 15, PICK_LANGUAGE = 16, TOGGLE = 17, MORE = 18;
 const WIDTHS = [68, 70, 68, 80, 78, 86];     // of the style buttons
 const SOLID = 0.85;                          // how solid the windows are: 1 is only frosted, less lets more through
 const MOST_STYLES = 8;                       // of your own
@@ -293,9 +293,17 @@ function changes(before, after) {
     }
   }
   if (best[0][0] * 5 < m) return null;           // nearly all of it is new, as in a translation
+  // What happened to each word: [kind, old word, new word]
+  const steps = [];
+  for (let i = 0, j = 0; i < n || j < m;) {
+    if (i < n && j < m && a[i][1] === b[j][1]) steps.push([' ', a[i++], b[j++]]);
+    else if (j === m || (i < n && best[i + 1][j] >= best[i][j + 1])) steps.push(['-', a[i++], null]);
+    else steps.push(['+', null, b[j++]]);
+  }
+
   const parts = [], start = /^\s*/.exec(after)[0];
-  let removed = '', added = '', i = 0, j = 0;
-  let gap = false;                               // was there a space before what was removed?
+  let removed = '', added = '';
+  let gap = false, space = false;                // was there a space before what was removed?
   if (start) parts.push([' ', start]);
   function flush() {
     if (removed) {
@@ -307,24 +315,43 @@ function changes(before, after) {
     if (added) parts.push(['+', added]);
     removed = added = '';
   }
-  while (i < n || j < m) {
-    if (i < n && j < m && a[i][1] === b[j][1]) {
-      flush();
-      const last = parts[parts.length - 1];
-      if (last && last[0] === ' ') last[1] += b[j][0]; else parts.push([' ', b[j][0]]);
-      i += 1;
-      j += 1;
-    } else if (j === m || (i < n && best[i + 1][j] >= best[i][j + 1])) {
-      if (!removed) gap = i > 0 && a[i - 1][2] !== '';
-      removed += a[i][0];
-      i += 1;
-    } else {
-      added += b[j][0];
-      j += 1;
-    }
-  }
-  flush();
+  sentences(steps).forEach(function (sentence) {
+    sentence.forEach(function (s) {
+      if (s[0] === ' ') {
+        flush();
+        const last = parts[parts.length - 1];
+        if (last && last[0] === ' ') last[1] += s[2][0]; else parts.push([' ', s[2][0]]);
+      } else if (s[0] === '-') {
+        if (!removed) gap = space;
+        removed += s[1][0];
+      } else {
+        added += s[2][0];
+      }
+      if (s[1]) space = s[1][2] !== '';
+    });
+    flush();
+  });
   return parts;
+}
+
+// The steps, sentence by sentence. One that was mostly rewritten is shown whole, the old one and then
+// the new one, because single words in many colors are hard to read.
+function sentences(steps) {
+  const found = [];
+  let sentence = [];
+  steps.forEach(function (step, k) {
+    sentence.push(step);
+    if (k < steps.length - 1 && !(step[0] === ' ' && /^[.!?\u2026\u3002\uff01\uff1f]$/.test(step[1][1]))) return;
+    const before = sentence.filter(function (s) { return s[1]; }), after = sentence.filter(function (s) { return s[2]; });
+    const kept = sentence.filter(function (s) { return s[0] === ' '; }).length;
+    const runs = sentence.filter(function (s, i) { return s[0] !== ' ' && (i === 0 || sentence[i - 1][0] === ' '); }).length;
+    if (runs >= 3 && kept * 2 < Math.max(before.length, after.length)) {
+      sentence = before.map(function (s) { return ['-', s[1], null]; }).concat(after.map(function (s) { return ['+', null, s[2]]; }));
+    }
+    found.push(sentence);
+    sentence = [];
+  });
+  return found;
 }
 
 function showBusy(message) {
@@ -357,7 +384,7 @@ function showError(name, text) {
 function showEdit(file, text) {
   const w = 520, th = Math.min(360, Math.max(96, textHeight(text) + 20)), h = th + 96;
   const win = makeWindow('Edit original text', w, h);
-  addLabel(win, 'Change your text, then rewrite it.', 18, h - 28, w - 36, 16);
+  addLabel(win, 'Change your original text. The AI then writes a new version of it.', 18, h - 28, w - 36, 16);
   const view = addText(win, text, 20, 56, w - 40, th, true);
   view.setSelectedRange($.NSMakeRange(text.length, 0));
   win.setInitialFirstResponder(view);
@@ -443,21 +470,23 @@ function showResult(name, at, versions) {
   let w = sized ? size[0] : 600, wanted = sized ? size[1] : 0;
   let open = readFile(dir + '/original.txt') === 'open';
 
-  // Your own styles follow the others and continue on the next line.
+  // Styles stay on one line. Those that don't fit are in a menu at its end.
   const widths = all.map(function (s) { return s.w || Math.min(160, 26 + Math.ceil(s.name.length * 6.6)); });
-  function rows(width) {
-    let x = 0, row = 0;
-    return widths.map(function (sw) {
-      if (x > 0 && x + sw > width - 40) { x = 0; row += 1; }
-      const place = { x: 20 + x, row: row };
-      x += sw + 6;
-      return place;
-    });
+  function moreWidth(shown) {
+    const hidden = all.slice(shown).find(function (s) { return s.id === current().style; });
+    return hidden ? Math.min(170, 44 + Math.ceil(hidden.name.length * 7)) : 74;
+  }
+  function howMany(width) {
+    function room(n) { return widths.slice(0, n).reduce(function (sum, sw) { return sum + sw + 6; }, -6); }
+    if (room(all.length) <= width - 40) return all.length;
+    let n = all.length - 1;
+    while (n > 1 && room(n) + 6 + moreWidth(n) > width - 40) n -= 1;
+    return n;
   }
   function current() { return versions[at - 1]; }
   function originalHeight() { return open ? textHeight(current().original.trim(), w - 64, 122) + 14 : 0; }
   // Everything but the text itself
-  function fixed() { return 274 + rows(w)[all.length - 1].row * 32 + (open ? originalHeight() + 8 : 0); }
+  function fixed() { return 274 + (open ? originalHeight() + 8 : 0); }
 
   const win = makeWindow('WordUp', w, fixed() + 60, true), bar = titleBar();
   win.setContentMinSize($.NSMakeSize(520, 380));
@@ -489,17 +518,42 @@ function showResult(name, at, versions) {
     return b;
   });
 
+  const morePill = addBox(win, 7, $.NSColor.clearColor);
+  const more = $.NSPopUpButton.alloc.initWithFramePullsDown($.NSMakeRect(0, 0, 10, 10), true);
+  more.setBordered(false);
+  more.setToolTip($('More styles'));
+  more.setTag(MORE);
+  more.setTarget(handler);
+  more.setAction('act:');
+  win.contentView.addSubview(more);
+  let fitting = 0;
+  function fillMore() {
+    const on = all.slice(fitting).find(function (s) { return s.id === current().style; });
+    more.removeAllItems;
+    more.addItemWithTitle($(on ? on.name + ' ' : 'More'));      // the first item is what the closed menu shows
+    all.slice(fitting).forEach(function (s) { more.addItemWithTitle($(s.name)); });
+    more.setFont(on ? $.NSFont.boldSystemFontOfSize(12) : $.NSFont.systemFontOfSize(12));
+    tint(more, on ? $.NSColor.controlAccentColor : $.NSColor.labelColor);
+    morePill.setFillColor(on ? $.NSColor.controlAccentColor.colorWithAlphaComponent(0.18) : $.NSColor.labelColor.colorWithAlphaComponent(0.07));
+  }
+  actions[MORE] = function () {
+    const picked = all[fitting + Number(more.indexOfSelectedItem) - 1];
+    if (picked) app.stopModalWithCode(picked.tag);
+  };
+
   // ---- The rewrite
   const card = addBox(win, 10, $.NSColor.textBackgroundColor.colorWithAlphaComponent(0.8), $.NSColor.separatorColor);
   const suggested = addLabel(win, 'Suggested rewrite', 0, 0, 10, 18);
   suggested.setFont($.NSFont.boldSystemFontOfSize(13));
   suggested.setTextColor($.NSColor.labelColor);
+  const hintEdit = addLabel(win, 'Click the text to edit it', 0, 0, 10, 16);
   const view = addText(win, '', 0, 0, w - 56, 60, true), scroll = view.enclosingScrollView;
   scroll.setBorderType(0);
   scroll.setDrawsBackground(false);
   view.setDrawsBackground(false);
   view.setAutoresizingMask(2);
   view.setDelegate(handler);
+  view.setToolTip($('Make your final changes here. The AI is not asked again.'));
   const segments = $.NSSegmentedControl.alloc.initWithFrame($.NSMakeRect(0, 0, 140, 24));
   segments.setSegmentCount(2);
   ['Clean', 'Changes'].forEach(function (t, i) {
@@ -517,7 +571,7 @@ function showResult(name, at, versions) {
   const chevron = plainButton(win, '', ORIGINAL, 12, gray);
   chevron.setAlignment(0);
   chevron.cell.setLineBreakMode(4);
-  const pencil = addIcon(win, 'pencil.pdf', '\u270E\uFE0E', EDIT, 0, 0, 24, 22, 'e', 'Edit the original text');
+  const pencil = addIcon(win, 'pencil.pdf', '\u270E\uFE0E', EDIT, 0, 0, 24, 22, 'e', 'Change the original, and the AI writes a new version');
   pencil.setBordered(false);
   const under = addBox(win, 8, $.NSColor.labelColor.colorWithAlphaComponent(0.06));
   const source = addText(win, '', 0, 0, w - 64, 40, false), sourceScroll = source.enclosingScrollView;
@@ -578,14 +632,25 @@ function showResult(name, at, versions) {
     put(heading, 18, 0, 200, 16);
     put(hint, w - 120, 0, 102, 16);
     y += 21;
-    const places = rows(w);
-    places.forEach(function (p, i) {
-      put(pills[i], p.x, p.row * 32, widths[i], 26);
-      put(buttons[i], p.x, p.row * 32, widths[i], 26);
+    const n = howMany(w);
+    if (n !== fitting) { fitting = n; fillMore(); }
+    let x = 20;
+    all.forEach(function (s, i) {
+      const fits = i < n;
+      pills[i].setHidden(!fits);
+      buttons[i].setTransparent(!fits);          // not hidden, so that its shortcut still works
+      put(pills[i], x, 0, widths[i], 26);
+      put(buttons[i], fits ? x : 0, 0, fits ? widths[i] : 1, fits ? 26 : 1);
+      if (fits) x += widths[i] + 6;
     });
-    y += (places[places.length - 1].row + 1) * 32 + 4;
+    [morePill, more].forEach(function (v) {
+      v.setHidden(n === all.length);
+      put(v, x, 0, moreWidth(n), 26);
+    });
+    y += 36;
     put(card, 20, 0, inside, th + 66);
-    put(suggested, 30, 10, 200, 18);
+    put(suggested, 30, 10, 130, 18);
+    put(hintEdit, 160, 11, 160, 16);
     put(segments, w - 172, 7, 140, 24);
     put(scroll, 27, 36, inside - 14, th);
     put(changed, 30, th + 42, 200, 16);
@@ -635,15 +700,17 @@ function showResult(name, at, versions) {
     changed.setStringValue($(!pieces ? 'Too different to compare' : c === 0 ? 'No changes' : c === 1 ? '1 change' : c + ' changes'));
     words.setStringValue($(n === 1 ? '1 word' : n + ' words'));
   }
-  // What the person typed belongs to this version, with the spaces around it.
+  // The spaces and line breaks around the text are copied, but not shown until the person types some.
+  function shown(v) { return v.typed === undefined ? v.text.trim() : v.typed; }
   function keep() {
     const v = current(), typed = view.string.js;
-    if (marked || !typed.trim() || typed === v.text.trim()) return;
-    v.text = /^\s*/.exec(v.text)[0] + typed.trim() + /\s*$/.exec(v.text)[0];
-    v.typed = true;
+    if (marked || !typed.trim() || typed === shown(v)) return;
+    if (v.typed === undefined) v.before = v.text;
+    v.text = (/^\s*/.exec(typed)[0] || /^\s*/.exec(v.before)[0]) + typed.trim() + (/\s*$/.exec(typed)[0] || /\s*$/.exec(v.before)[0]);
+    v.typed = typed;
   }
   function draw() {
-    const v = current(), text = v.text.trim();
+    const v = current(), text = shown(v);
     pieces = changes(v.original.trim(), text);
     marked = marked && pieces !== null;
     drawText(view, marked ? pieces : [[' ', text]]);
@@ -657,10 +724,13 @@ function showResult(name, at, versions) {
       buttons[i].setFont(on ? $.NSFont.boldSystemFontOfSize(12) : $.NSFont.systemFontOfSize(12));
       tint(buttons[i], on ? $.NSColor.controlAccentColor : $.NSColor.labelColor);
     });
+    fitting = 0;                                 // the menu shows the style that is on, so it may need another width
     const short = v.original.trim().replace(/\s+/g, ' ');
     chevron.setTitle($((open ? '\u25BE  Original text' : '\u25B8  Original:  ' + short.slice(0, 300))));
     source.setString($(v.original.trim()));
     source.setTextColor($.NSColor.labelColor);
+    hintEdit.setHidden(marked);
+    layout();
     count.setTitle($(at + ' / ' + versions.length));
     previous.setEnabled(at > 1);
     next.setEnabled(at < versions.length);
@@ -724,7 +794,7 @@ function showResult(name, at, versions) {
   const code = show(win, true), style = all.find(function (s) { return s.tag === code; });
   delegate = {};
   keep();
-  versions.forEach(function (v, i) { if (v.typed) writeExactly(env('WORDUP_TMP') + '/text-' + (i + 1), v.text); });
+  versions.forEach(function (v, i) { if (v.typed !== undefined) writeExactly(env('WORDUP_TMP') + '/text-' + (i + 1), v.text); });
   return (style ? style.id : { 2: 'Retry', 3: 'Copy', 4: 'Settings', 8: 'Edit' }[code] || 'Close') + ' ' + at;
 }
 

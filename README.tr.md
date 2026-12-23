@@ -55,10 +55,10 @@ ayarlarınıza ekleyeceğiniz iki komutu gösterir.
 |---|---|
 | Üstteki yapay zekâ ve dil | Başka bir yapay zekâya veya dile geçer, metni onunla yeniden yazar ve seçimi hatırlar |
 | Normal, Shorter, Formal, Friendlier, Grammar, AI prompt | Orijinal metninizi o stille yeniden yazar. Renkli olan, ekrandaki stildir |
-| Kendi stilleriniz | Aynısını sizin talimatınızla yapar. Diğer stillerden sonra gelir |
+| Kendi stilleriniz | Aynısını sizin talimatınızla yapar. Diğer stillerden sonra gelir. Satıra sığmayanlar **More** altındadır |
 | Original | Orijinal metni açar |
-| Kalem | Orijinal metni değiştirip yeniden yazdırır |
-| Clean, Changes | **Clean** yeni metindir, içine yazabilirsiniz. **Changes** eklenen ve çıkarılan yerleri işaretler. Siz değiştirmedikçe Grammar Changes ile, diğer stiller Clean ile açılır |
+| Kalem | Orijinal metni değiştirir, yapay zekâ yeni bir versiyon yazar |
+| Clean, Changes | **Clean** yeni metindir. Tıklayıp son düzeltmelerinizi yapabilirsiniz, yapay zekâ yeniden çalışmaz. **Changes** eklenen ve çıkarılan yerleri işaretler. Büyük ölçüde değişen cümleler bütün olarak gösterilir, önce eskisi, sonra yenisi. Siz değiştirmedikçe Grammar Changes ile, diğer stiller Clean ile açılır |
 | Retry | Aynı stilde farklı bir versiyon verir |
 | Oklar | Bütün versiyonlar arasında gezdirir |
 | Copy text | Temiz metni, yazdıklarınızla birlikte kopyalar ve pencereyi kapatır |

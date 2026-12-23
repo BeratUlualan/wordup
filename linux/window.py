@@ -231,20 +231,37 @@ def result(name, at, versions):
     # Styles. Your own follow the others and continue on the next line.
     every = STYLES + [(ident, label, "Your own style: " + label) for ident, label in MINE]
     win.row(small("Writing style"), right=[small("Ctrl 1\u2013%d" % min(9, len(every)))])
-    pills = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-    buttons = {}
-    row, used = None, 0
+    pills = Gtk.Box(spacing=6)
+    buttons, wide = {}, []
     for i, (ident, label, tip) in enumerate(every):
         b = win.button(label, lambda ident=ident: end(ident), "<Control>%d" % (i + 1) if i < 9 else None, tip)
         b.get_style_context().add_class("wordup-pill")
         b.show_all()
-        wide = b.get_preferred_width()[1] + 6
-        if row is None or used + wide > 524:
-            row, used = Gtk.Box(spacing=6), 0
-            pills.pack_start(row, False, False, 0)
-        row.pack_start(b, False, False, 0)
-        used += wide
+        wide.append(b.get_preferred_width()[1] + 6)
         buttons[ident] = b
+    # They stay on one line. Those that don't fit are in a menu at its end.
+    room = (size[0] if sized else 600) - 32
+    fitting = len(every)
+    if sum(wide) - 6 > room:
+        while fitting > 1 and sum(wide[:fitting]) + 150 > room:
+            fitting -= 1
+    for ident, _, _ in every[:fitting]:
+        pills.pack_start(buttons[ident], False, False, 0)
+    more = Gtk.MenuButton(tooltip_text="More styles")
+    more_label = Gtk.Label(label="More  \u25BE")
+    more_label.set_ellipsize(Pango.EllipsizeMode.END)
+    more_label.set_max_width_chars(16)
+    more.add(more_label)
+    more.get_style_context().add_class("wordup-pill")
+    if fitting < len(every):
+        items = Gtk.Menu()
+        for ident, label, _ in every[fitting:]:
+            item = Gtk.MenuItem(label=label)
+            item.connect("activate", lambda _, ident=ident: end(ident))
+            items.append(item)
+        items.show_all()
+        more.set_popup(items)
+        pills.pack_start(more, False, False, 0)
     win.box.pack_start(pills, False, False, 0)
 
     # The rewrite
@@ -252,6 +269,8 @@ def result(name, at, versions):
     card.get_style_context().add_class("wordup-card")
     title = Gtk.Label(xalign=0)
     title.set_markup("<b>Suggested rewrite</b>")
+    hint = small("Click the text to edit it")
+    hint.set_no_show_all(True)
     clean = Gtk.RadioButton.new_with_label(None, "Clean")
     marks = Gtk.RadioButton.new_with_label_from_widget(clean, "Changes")
     views = Gtk.Box()
@@ -259,12 +278,14 @@ def result(name, at, versions):
     for b in (clean, marks):
         b.set_mode(False)                        # looks like a button
         views.pack_start(b, False, False, 0)
-    top = Gtk.Box()
-    top.pack_start(title, True, True, 0)
+    top = Gtk.Box(spacing=12)
+    top.pack_start(title, False, False, 0)
+    top.pack_start(hint, True, True, 0)
     top.pack_end(views, False, False, 0)
     card.pack_start(top, False, False, 0)
     scroll, view = text_area("", False)
     view.set_cursor_visible(True)
+    view.set_tooltip_text("Make your final changes here. The AI is not asked again.")
     card.pack_start(scroll, True, True, 0)
     changed, words = small(""), small("")
     bottom = Gtk.Box()
@@ -279,7 +300,7 @@ def result(name, at, versions):
     original.set_max_width_chars(40)
     disclose = Gtk.Button(relief=Gtk.ReliefStyle.NONE)
     disclose.add(original)
-    pencil = win.button("", lambda: end("Edit"), "<Control>e", "Edit the original text", icon="pencil-symbolic.svg", flat=True)
+    pencil = win.button("", lambda: end("Edit"), "<Control>e", "Change the original, and the AI writes a new version", icon="pencil-symbolic.svg", flat=True)
     win.row(disclose, right=[pencil], stretch=disclose)
     source_scroll, source = text_area("", False, 122)
     source_scroll.get_style_context().add_class("wordup-original")
@@ -322,19 +343,25 @@ def result(name, at, versions):
                          "No changes" if c == 0 else "1 change" if c == 1 else "%d changes" % c)
         words.set_text("1 word" if n == 1 else "%d words" % n)
 
+    def shown(version):
+        """Spaces and line breaks around the text are copied, but not shown until the person types some."""
+        return version[3] if len(version) > 3 else version[2].strip()
+
     def keep():
-        """What the person typed belongs to this version, with the spaces around it."""
         version, typed = current(), content(view)
-        if state["marked"] or not typed.strip() or typed == version[2].strip():
+        if state["marked"] or not typed.strip() or typed == shown(version):
             return
-        text = version[2]
-        version[2] = text[:len(text) - len(text.lstrip())] + typed.strip() + text[len(text.rstrip()):]
-        version[3:] = [True]
+        def edges(text):
+            return text[:len(text) - len(text.lstrip())], text[len(text.rstrip()):]
+        before = version[4] if len(version) > 3 else version[2]          # as the AI wrote it
+        (start, stop), (first, last) = edges(typed), edges(before)
+        version[2] = (start or first) + typed.strip() + (stop or last)
+        version[3:] = [typed, before]
 
     def draw():
         state["drawing"] = True
         style, before, text = current()[:3]
-        before, text = before.strip(), text.strip()          # spaces around the text are copied, but not shown
+        before, text = before.strip(), shown(current())
         state["pieces"] = changes(before, text)
         state["marked"] = marked = state["marked"] and state["pieces"] is not None
         buffer.set_text("")
@@ -348,12 +375,15 @@ def result(name, at, versions):
             else:
                 buffer.insert(buffer.get_end_iter(), piece)
         view.set_editable(not marked)
+        hint.set_visible(not marked)
         (marks if marked else clean).set_active(True)
         marks.set_sensitive(state["pieces"] is not None)
         show_counts(text)
-        for ident, b in buttons.items():
+        hidden = [label for ident, label, _ in every[fitting:] if ident == style]
+        more_label.set_text("%s  \u25BE" % (hidden[0] if hidden else "More"))
+        for on, b in [(ident == style, b) for ident, b in buttons.items()] + [(bool(hidden), more)]:
             context = b.get_style_context()
-            (context.add_class if ident == style else context.remove_class)("wordup-on")
+            (context.add_class if on else context.remove_class)("wordup-on")
         original.set_text("\u25BE  Original text" if state["open"] else "\u25B8  Original:  " + " ".join(before.split())[:300])
         source.get_buffer().set_text(before)
         source_scroll.set_visible(state["open"])
@@ -403,6 +433,10 @@ def result(name, at, versions):
     def key(_, event):
         # Return copies, except while the person is writing in the text.
         control = event.state & Gdk.ModifierType.CONTROL_MASK
+        number = event.keyval - Gdk.KEY_1
+        if control and fitting <= number < min(9, len(every)):       # those in the menu
+            end(every[number][0])
+            return True
         if control and event.keyval in (Gdk.KEY_d, Gdk.KEY_D):
             if state["pieces"] is not None:
                 mark(not state["marked"])
@@ -437,7 +471,7 @@ def result(name, at, versions):
 
 def edit(path, text):
     win = Window("Edit original text", 520)
-    win.box.pack_start(small("Change your text, then rewrite it."), False, False, 0)
+    win.box.pack_start(small("Change your original text. The AI then writes a new version of it."), False, False, 0)
     scroll, view = text_area(text, True)
     win.box.pack_start(scroll, True, True, 0)
 

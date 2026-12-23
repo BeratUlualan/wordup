@@ -55,10 +55,10 @@ prints two commands to add in your keyboard settings.
 |---|---|
 | AI and language, at the top | Switches to another AI or language, rewrites the text with it and remembers it |
 | Normal, Shorter, Formal, Friendlier, Grammar, AI prompt | Rewrites your original text in that style. The highlighted one is on screen |
-| Your own styles | The same, with your instructions. They come after the other styles |
+| Your own styles | The same, with your instructions. They come after the other styles. Styles that don't fit on the line are under **More** |
 | Original | Unfolds your original text |
-| Pencil | Changes your original text, then rewrites it |
-| Clean, Changes | **Clean** is the new text, and you can type in it. **Changes** marks what is new and what was removed. Grammar starts with Changes, the other styles with Clean, until you choose otherwise |
+| Pencil | Changes your original text, and the AI writes a new version of it |
+| Clean, Changes | **Clean** is the new text. Click it to make your final changes, without asking the AI again. **Changes** marks what is new and what was removed. A sentence that was mostly rewritten is shown whole, the old one and then the new one. Grammar starts with Changes, the other styles with Clean, until you choose otherwise |
 | Retry | Gives a different version in the same style |
 | Arrows | Move through all versions |
 | Copy text | Copies the clean text, with anything you typed, and closes the popup |

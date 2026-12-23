@@ -12,3 +12,6 @@ really very good	good	[-really very ]good
   keep edges 	  keep edges 	  keep edges 
 see TEAM-12 at https://a.b/c now	see TEAM-13 at https://a.b/c now	see [-TEAM-12 ][+TEAM-13 ]at https://a.b/c now
 to work on them?	to work on?	to work on[- them]?
+This is fine. we should maybe try to look at the budget again soon because it is wrong.	This is fine. Let us review the budget soon, as something is wrong.	This is fine. [-we should maybe try to look at the budget again soon because it is wrong. ][+Let us review the budget soon, as something is wrong.]
+We meet on monday. Bring the slides please.	We meet on Monday. Please bring the slides.	We meet on [-monday ][+Monday]. [-Bring ][+Please bring ]the slides[- please].
+we should maybe look at the big budget again soon because it is wrong. thanks for it	Let us review the budget soon, as something is wrong. Thanks for it	[-we should maybe look at the big budget again soon because it is wrong. ][+Let us review the budget soon, as something is wrong. ][-thanks ][+Thanks ]for it

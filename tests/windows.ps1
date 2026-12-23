@@ -70,6 +70,15 @@ try {
         Test "changes: $old" $got $expected
     }
 
+    # What is typed into a result keeps its indentation and blank lines, and the spaces that were around the text.
+    foreach ($typed in "one`n`n        two", "`n    one", 'one') {
+        $version = $code.CreateInstance('WordUp.Version')
+        $version.GetType().GetField('Text', $any).SetValue($version, "  x`n")
+        (Method 'Version' 'Type').Invoke($version, @([string]$typed))
+        $expected = $(if ($typed[0] -eq "`n") { '' } else { '  ' }) + "$typed`n"
+        Test 'keeps typed spaces' ($version.GetType().GetField('Text', $any).GetValue($version)) $expected
+    }
+
     # The clipboard comes back with all its formats.
     Add-Type -AssemblyName System.Windows.Forms
     $clip = [Windows.Forms.Clipboard]

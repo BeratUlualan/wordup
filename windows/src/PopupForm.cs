@@ -36,6 +36,9 @@ namespace WordUp
         List<Change> changes;
         List<Style> all;
         Font crossed;
+        Button more;                      // the menu with the styles that don't fit, if there are any
+        int onLine;                       // how many styles are not in that menu
+        readonly Label hint = Ui.Small("Click the text to edit it");
         Size moving;                      // the size when the person started to move or resize it
         bool marked, drawing, fitting, open = Settings.Get("original.txt") == "open";
         Size sized;                       // what the person made it, or empty
@@ -62,10 +65,10 @@ namespace WordUp
             crossed = new Font(text.Font, FontStyle.Strikeout);
             text.TextChanged += (s, e) => Typed();
 
-            pencil = Ui.Drawing("pencil-symbolic.svg", Edit, tips, "Edit the original text  (Ctrl+E)");
+            pencil = Ui.Drawing("pencil-symbolic.svg", Edit, tips, "Change the original, and the AI writes a new version  (Ctrl+E)");
             previous = Ui.Icon("\uE76B", "<", () => Move(-1), tips, "Earlier version  (Ctrl+[)");
             next = Ui.Icon("\uE76C", ">", () => Move(1), tips, "Later version  (Ctrl+])");
-            clean = Ui.Pill("Clean", () => Mark(false), tips, "The new text. You can change it here");
+            clean = Ui.Pill("Clean", () => Mark(false), tips, "The new text. Make your final changes here. The AI is not asked again.");
             marks = Ui.Pill("Changes", () => Mark(true), tips, "Show what changed  (Ctrl+D)");
             original = Ui.Pill("", Unfold, tips, "Show the original text");
             original.TextAlign = ContentAlignment.MiddleLeft;
@@ -99,7 +102,7 @@ namespace WordUp
             Label title = Ui.Small("Suggested rewrite");
             title.ForeColor = SystemColors.WindowText;
             title.Font = new Font(Font, FontStyle.Bold);
-            Ui.AddRow(card, Ui.Sides(title, Ui.Row(clean, marks)));
+            Ui.AddRow(card, Ui.Sides(Ui.Row(title, hint), Ui.Row(clean, marks)));
             Ui.AddRow(card, text, true);
             Ui.AddRow(card, Ui.Sides(changed, words));
             Ui.AddRow(table, Ui.Sides(menu, Ui.Row(language, gear)));
@@ -130,19 +133,38 @@ namespace WordUp
             FormClosed += (s, e) => CancelWork();
         }
 
-        // Your own styles follow the others and continue on the next line.
+        // Styles stay on one line. Those that don't fit are in a menu at its end.
         void ShowStyles()
         {
             all = Settings.Styles;
             styles.Clear();
+            var widths = new List<int>();
             while (styleRows.Controls.Count > 0) styleRows.Controls[0].Dispose();
             for (int i = 0; i < all.Count; i++)
             {
                 Style s = all[i];
                 Button b = Ui.Pill(s.Name, () => Use(s.Id), tips, s.Tip + (i < 9 ? "  (Ctrl+" + (i + 1) + ")" : ""));
                 styles[s.Id] = b;
-                styleRows.Controls.Add(b);
+                b.Font = Font;                // measured before it is in the window
+                widths.Add(b.GetPreferredSize(Size.Empty).Width + b.Margin.Horizontal);
             }
+            int room = (sized.IsEmpty ? 620 : sized.Width) - Padding.Horizontal - 6;
+            onLine = all.Count;
+            if (widths.Sum() > room) while (onLine > 1 && widths.Take(onLine).Sum() + 180 > room) onLine--;
+            for (int i = 0; i < onLine; i++) styleRows.Controls.Add(styles[all[i].Id]);
+            if (onLine == all.Count) { more = null; return; }
+            var list = new ContextMenuStrip { ShowImageMargin = false };
+            foreach (Style s in all.Skip(onLine))
+            {
+                Style picked = s;
+                list.Items.Add(s.Name.Replace("&", "&&"), null, (o, e) => Use(picked.Id));
+            }
+            more = Ui.Pill("More  \u25BE", null, tips, "More styles");
+            more.MaximumSize = new Size(174, 28);
+            more.AutoEllipsis = true;
+            Button under = more;
+            more.Click += (o, e) => list.Show(under, new Point(0, under.Height));
+            styleRows.Controls.Add(more);
         }
 
         // ---- The AI and the language. Another choice is kept for next time, and rewrites the text right away.
@@ -309,18 +331,18 @@ namespace WordUp
             Draw(Busy ? "Rewriting..." : failed ? problem : null);
         }
 
-        // What the person typed belongs to this version, with the spaces around it.
         void Keep()
         {
-            if (versions.Count == 0 || text.ReadOnly || failed || text.Text.Trim() == "") return;
-            string typed = text.Text.Replace("\r", "").Trim();
-            if (typed != Current.Text.Replace("\r", "").Trim()) Current.Text = Rewriter.WithEdgesOf(Current.Text, typed);
+            if (versions.Count == 0 || text.ReadOnly || failed) return;
+            string typed = text.Text.Replace("\r", "");
+            if (typed.Trim() == "" || typed == Current.Shown) return;
+            Current.Type(typed);
         }
 
         void Typed()
         {
             if (drawing || text.ReadOnly || versions.Count == 0) return;
-            changes = Changes.Between(Current.Original.Replace("\r", "").Trim(), text.Text.Replace("\r", "").Trim());
+            changes = Changes.Between(Current.Original.Replace("\r", "").Trim(), text.Text.Replace("\r", ""));
             marks.Enabled = changes != null;
             ShowCounts(text.Text);
         }
@@ -352,7 +374,7 @@ namespace WordUp
             problem = message;
             bool result = message == null && versions.Count > 0;
             string before = (result ? Current.Original : input).Replace("\r", "").Trim();
-            string shown = (result ? Current.Text : message ?? "").Replace("\r", "").Trim();
+            string shown = result ? Current.Shown : (message ?? "").Replace("\r", "").Trim();
             changes = result ? Changes.Between(before, shown) : null;
             bool mark = result && marked && changes != null;
             ShowText(mark ? changes : new List<Change> { new Change { Kind = ' ', Text = shown } });
@@ -372,6 +394,14 @@ namespace WordUp
                 pair.Value.Enabled = !Busy;
                 Ui.Choose(pair.Value, pair.Key == (result ? Current.Style : style));
             }
+            if (more != null)
+            {
+                Style hidden = all.Skip(onLine).FirstOrDefault(s => s.Id == (result ? Current.Style : style));
+                more.Text = (hidden == null ? "More" : hidden.Name) + "  \u25BE";
+                more.Enabled = !Busy;
+                Ui.Choose(more, hidden != null);
+            }
+            hint.Visible = result && !mark;
             menu.Enabled = language.Enabled = !Busy;
             count.Text = (at + 1) + " / " + versions.Count;
             navigation.Visible = !Busy && versions.Count > 1;
@@ -471,7 +501,7 @@ namespace WordUp
             Button ok = Ui.Button("Rewrite", Accept), cancel = Ui.Button("Cancel", Close);
             Ui.Highlight(ok, true);
             TableLayoutPanel t = Ui.Table(1);
-            t.Controls.Add(Ui.Small("Change your text, then rewrite it.  (Ctrl+Enter)"));
+            t.Controls.Add(Ui.Small("Change your original text. The AI then writes a new version of it.  (Ctrl+Enter)"));
             t.Controls.Add(box);
             t.Controls.Add(Ui.Sides(new Label { AutoSize = true }, Ui.Row(cancel, ok)));
             Controls.Add(t);

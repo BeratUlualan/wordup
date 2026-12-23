@@ -36,7 +36,7 @@ namespace WordUp
         public static Button Button(string text, Action click, ToolTip tips = null, string tip = "")
         {
             var b = new Button { Text = text, AutoSize = true, MinimumSize = new Size(84, 30), FlatStyle = FlatStyle.System };
-            b.Click += (s, e) => click();
+            if (click != null) b.Click += (s, e) => click();
             if (tips != null && tip != "") tips.SetToolTip(b, tip);
             return b;
         }

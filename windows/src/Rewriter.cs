@@ -8,7 +8,23 @@ namespace WordUp
     /// <summary>One rewrite, with the style and the text it came from.</summary>
     class Version
     {
-        public string Style, Original, Text;
+        public string Style, Original, Text, Typed;
+        string before;                    // the text as the AI wrote it
+
+        /// <summary>Spaces and line breaks around the text are copied, but not shown until the person types some.</summary>
+        public string Shown { get { return Typed ?? Text.Replace("\r", "").Trim(); } }
+
+        /// <summary>Keeps what the person typed. Spaces around it that they didn't touch stay as they were.</summary>
+        public void Type(string typed)
+        {
+            string text = typed.Trim();
+            if (Typed == null) before = Text;
+            string start = typed.Substring(0, typed.Length - typed.TrimStart().Length), end = typed.Substring(typed.TrimEnd().Length);
+            if (start == "") start = before.Substring(0, before.Length - before.TrimStart().Length);
+            if (end == "") end = before.Substring(before.TrimEnd().Length);
+            Text = start + text + end;
+            Typed = typed;
+        }
     }
 
     static class Rewriter
