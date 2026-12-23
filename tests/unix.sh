@@ -149,6 +149,17 @@ popup selection ""
 is "cancel stops the AI" "$(cat "$T/clipboard") $(pgrep -f "$HOME/.local/bin/codex" | wc -l | tr -d ' ')" "nothing copied 0"
 
 rm -f "$T/slow"
+# Gemini's tool comes through npm, so Node.js has to be there first
+echo gemini > "$WORDUP_DIR/provider.txt"
+printf '#!/bin/bash\necho v18.1.0\n' > "$HOME/.local/bin/node"
+printf '#!/bin/bash\necho "$*" >> "%s/npm"\n' "$T" > "$HOME/.local/bin/npm"
+chmod +x "$HOME/.local/bin/node" "$HOME/.local/bin/npm"
+is "explains that Node.js is missing or too old" "$(echo y | wordup connect | grep -c 'https://nodejs.org\|instead. It') $(ls "$T/npm" 2>/dev/null)" "2 "
+printf '#!/bin/bash\necho v22.1.0\n' > "$HOME/.local/bin/node"
+echo y | wordup connect >/dev/null
+is "installs into your own folder" "$(cat "$T/npm")" "install -g --prefix $HOME/.local @google/gemini-cli"
+rm -f "$HOME/.local/bin/node" "$HOME/.local/bin/npm"
+echo codex > "$WORDUP_DIR/provider.txt"
 # When the time is up, nothing that the AI started may stay.
 printf '#!/bin/bash\nsleep 31.25 & sleep 31.25\n' > "$T/hangs"
 chmod +x "$T/hangs"

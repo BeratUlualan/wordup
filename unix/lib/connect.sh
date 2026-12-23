@@ -21,6 +21,22 @@ get_local_model() {
   (refresh_models ollama)
 }
 
+# Some tools are installed with npm, which comes with Node.js.
+has_node() {
+  local version
+  version="$(node --version 2>/dev/null)"; version="${version#v}"; version="${version%%.*}"
+  command -v npm >/dev/null 2>&1 && [ "${version:-0}" -ge 20 ] 2>/dev/null
+}
+explain_node() {   # explain_node <id> <name>
+  echo "$2 first needs Node.js 20 or newer, a free program that isn't on this computer yet, or is too old."
+  echo "  1. Download the LTS version from https://nodejs.org and install it."
+  echo "  2. Then connect $2 again."
+  if [ "$1" = gemini ]; then
+    echo "This choice is only for a Gemini license from your company. With a Google account of your own, choose"
+    echo "\"$(field antigravity 2)\" instead. It doesn't need Node.js."
+  fi
+}
+
 connect() {
   local id name cmd login install answer
   id="$(current_provider)"
@@ -28,6 +44,7 @@ connect() {
   install="$(field "$id" 5)"
   [ -n "$cmd" ] || { echo "Your own command has no sign-in here. Set it up yourself."; return 1; }
   if ! installed "$id"; then
+    case "$install" in "npm "*) if ! has_node; then explain_node "$id" "$name"; return 1; fi ;; esac
     echo "To use $name, this computer needs the maker's own free tool, \"$cmd\"."
     echo "It installs with the maker's command:  $install"
     printf "Install it now? [y/N] "

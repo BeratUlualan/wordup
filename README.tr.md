@@ -152,7 +152,7 @@ open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibil
 
 ## Hangi abonelikler çalışır?
 
-ChatGPT, Claude (ücretli planlar), Google AI (Gemini), Gemini Code Assist, GitHub Copilot, Cursor, Grok (SuperGrok,
+ChatGPT, Claude (ücretli planlar), Google AI (Gemini), Gemini Code Assist (şirket lisansı, önce [Node.js](https://nodejs.org) 20 veya üstü gerekir), GitHub Copilot, Cursor, Grok (SuperGrok,
 X Premium+), Kimi ve Mistral (Vibe, eski adıyla Le Chat). Her birine üreticisinin kendi ücretsiz komut satırı aracıyla
 ulaşılır, kurulum bunu yüklemeyi önerir. Bunların dışında kendi bilgisayarınızdaki bir modeli (aşağıya bakın) veya
 kendi komutunuzu kullanabilirsiniz.

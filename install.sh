@@ -45,6 +45,7 @@ fi
 mkdir "$work/wordup"
 tar -xz -C "$work/wordup" --strip-components 1 -f "$work/wordup.tar.gz"
 work_dir="$work/wordup"
+export WORDUP_AGAIN="curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash"
 # The installer asks questions, so give it the terminal instead of the download.
 if (: < /dev/tty) 2>/dev/null; then
   bash "$work_dir/unix/install.sh" "$@" < /dev/tty

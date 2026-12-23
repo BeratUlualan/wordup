@@ -101,12 +101,16 @@ function Invoke-WordUp([string]$Arguments, [string]$Text = '') {
     [pscustomobject]@{ Ok = $process.ExitCode -eq 0; Text = $answer }
 }
 
-# ---- Pick the AI: from the command line, else keep the current one, else ask.
+# ---- Pick the AI: from the command line, else keep the current one if it is connected, else ask.
 $providers = (Invoke-WordUp '--providers').Text -split "`r?`n" | ForEach-Object {
     $id, $name, $installed = $_ -split '\|'
     [pscustomobject]@{ Id = $id; Name = $name; Installed = $installed -eq '1' }
 }
-if (-not $Choice -and (Test-Path "$data\provider.txt")) { $Choice = (Get-Content "$data\provider.txt" -Raw).Trim() }
+if (-not $Choice -and (Test-Path "$data\provider.txt")) {
+    # An earlier try may have stopped before it was connected, so don't lead back to the same problem.
+    $kept = (Get-Content "$data\provider.txt" -Raw).Trim()
+    if ($providers | Where-Object { $_.Id -eq $kept -and $_.Installed }) { $Choice = $kept }
+}
 if (-not $Choice) {
     Write-Host 'Which AI subscription do you want to use?'
     for ($i = 0; $i -lt $providers.Count; $i++) {
@@ -147,7 +151,7 @@ Start-Process $exe     # waits in the notification area
 if (-not ($result -and $result.Ok)) {
     Write-Host 'Installed, but not working yet:'
     Write-Host $(if ($result) { "  $($result.Text)" } else { '  Not connected.' })
-    Write-Host 'Fix that and run this again, or pick another AI, for example: install.ps1 codex'
+    Write-Host 'To try again or to choose another AI, right-click WordUp in the notification area and open the settings.'
     exit 1
 }
 Invoke-WordUp '--models' | Out-Null

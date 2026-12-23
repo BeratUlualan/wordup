@@ -69,9 +69,13 @@ platform_install
 
 wordup() { "$APP/unix/wordup.sh" "$@"; }
 
-# ---- Pick the AI: from the command line, else keep the current one, else ask.
+# ---- Pick the AI: from the command line, else keep the current one if it is connected, else ask.
 choice="${1:-}"
-[ -n "$choice" ] || choice="$(cat "$DIR/provider.txt" 2>/dev/null || true)"
+if [ -z "$choice" ]; then
+  choice="$(cat "$DIR/provider.txt" 2>/dev/null || true)"
+  # An earlier try may have stopped here, so don't lead back to the same problem.
+  wordup providers | grep "^$choice|.*|1\$" >/dev/null || choice=""
+fi
 if [ -z "$choice" ]; then
   echo "Which AI subscription do you want to use?"
   n=0
@@ -124,7 +128,11 @@ fi
 if [ -z "$ok" ]; then
   echo "Installed, but not working yet:"
   echo "${result:-  Not connected.}"
-  echo "Fix that and run this again, or pick another AI, for example: ./install.sh codex"
+  again="${WORDUP_AGAIN:-./install.sh}"
+  echo "To try again, run this:"
+  echo "  $again"
+  echo "To use another AI, add its name, for example:"
+  case "$again" in *"| bash") echo "  $again -s codex" ;; *) echo "  $again codex" ;; esac
   exit 1
 fi
 wordup models >/dev/null 2>&1 || true   # lists for the settings window

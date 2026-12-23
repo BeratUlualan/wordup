@@ -2,7 +2,7 @@
 claude	Claude	claude	claude auth login --claudeai	curl -fsSL https://claude.ai/install.sh | bash	irm https://claude.ai/install.ps1 | iex	The page may say Claude Code. That is the maker's tool: it uses the same account and plan.
 codex	ChatGPT	codex	codex login	curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh	irm https://chatgpt.com/codex/install.ps1 | iex	The page says Codex. That is OpenAI's tool: it uses the same ChatGPT account and plan.
 antigravity	Google AI (Gemini)	agy	agy	curl -fsSL https://antigravity.google/cli/install.sh | bash	irm https://antigravity.google/cli/install.ps1 | iex	When you are signed in and see a prompt, type /quit and press Enter to come back here.
-gemini	Gemini Code Assist (company license)	gemini	gemini	npm install -g @google/gemini-cli	npm install -g @google/gemini-cli	When you are signed in and see a prompt, type /quit and press Enter to come back here.
+gemini	Gemini Code Assist (company license)	gemini	gemini	npm install -g --prefix "$HOME/.local" @google/gemini-cli	npm install -g @google/gemini-cli	When you are signed in and see a prompt, type /quit and press Enter to come back here.
 copilot	GitHub Copilot	copilot	copilot login	curl -fsSL https://gh.io/copilot-install | bash	winget install GitHub.Copilot	-
 cursor	Cursor	cursor-agent	cursor-agent login	curl -fsS https://cursor.com/install | bash	irm 'https://cursor.com/install?win32=true' | iex	-
 grok	Grok	grok	grok login	curl -fsSL https://x.ai/cli/install.sh | bash	irm https://x.ai/cli/install.ps1 | iex	The page may say Grok Build. That is the maker's tool: it uses the same account and plan.

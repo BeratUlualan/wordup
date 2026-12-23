@@ -26,6 +26,11 @@ done
 got="$(xclip -o -selection clipboard)"
 [ "$got" = "answer to selected words" ] || { echo "::error::The clipboard holds: $got"; exit 1; }
 echo "ok    rewrites the selection and copies the answer"
+# An AI that never got connected must not be chosen again without asking.
+echo cursor > "$HOME/.wordup/provider.txt"
+echo 2 | "$ROOT/install.sh" > "$HOME/log"
+grep "Which AI" "$HOME/log" >/dev/null && [ "$(cat "$HOME/.wordup/provider.txt")" = codex ] || { echo "::error::It doesn't ask for another AI"; exit 1; }
+echo "ok    asks again when the AI isn't connected"
 "$ROOT/install.sh" codex < /dev/null > /dev/null
 "$ROOT/install.sh" rollback
 [ -d "$HOME/.wordup/app.old" ] || { echo "::error::The version before is gone"; exit 1; }

@@ -159,7 +159,7 @@ Each AI is reached through its maker's own free command-line tool, which the ins
 | ChatGPT | Codex |
 | Claude (paid plans) | Claude Code |
 | Google AI (Gemini) | Antigravity |
-| Gemini Code Assist (company license) | Gemini CLI |
+| Gemini Code Assist (company license) | Gemini CLI. Install [Node.js](https://nodejs.org) 20 or newer first |
 | GitHub Copilot | Copilot CLI |
 | Cursor | Cursor CLI |
 | Grok (SuperGrok, X Premium+) | Grok Build |

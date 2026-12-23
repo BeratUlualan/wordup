@@ -28,10 +28,26 @@ function Get-LocalModel {
     return $LASTEXITCODE -eq 0
 }
 
+# Some tools are installed with npm, which comes with Node.js.
+function Test-Node {
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue) -or -not (Get-Command node -ErrorAction SilentlyContinue)) { return $false }
+    return "$(& node --version)" -match '^v(\d+)' -and [int]$Matches[1] -ge 20
+}
+
 function Connect-Provider {
     if ($command -eq '-') { Write-Host 'Your own command has no sign-in here. Set it up yourself.'; return $false }
     Update-Path
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
+        if ($install.StartsWith('npm ') -and -not (Test-Node)) {
+            Write-Host "$name first needs Node.js 20 or newer, a free program that isn't on this computer yet, or is too old."
+            Write-Host '  1. Download the LTS version from https://nodejs.org and install it.'
+            Write-Host "  2. Then connect $name again."
+            if ($id -eq 'gemini') {
+                Write-Host 'This choice is only for a Gemini license from your company. With a Google account of your own, choose'
+                Write-Host '"Google AI (Gemini)" instead. It doesn''t need Node.js.'
+            }
+            return $false
+        }
         Write-Host "To use $name, this computer needs the maker's own free tool, `"$command`"."
         Write-Host "It installs with the maker's command:  $install"
         if ((Read-Host 'Install it now? [y/N]') -notmatch '^(y|yes)$') { Write-Host 'Not installed.'; return $false }
