@@ -1,0 +1,54 @@
+# How WordUp is put together
+
+```
+shared/     what every platform uses: AIs, styles, prompts, languages (plain text)
+unix/       the logic for macOS and Linux (bash)
+  wordup.sh   the one command that menus and shortcuts run
+  lib/        providers, models, styles, rewrite, connect, popup
+macos/      windows (JavaScript for Automation), Services menu items, installer part
+linux/      windows (Python and GTK 3), shortcuts, installer part
+windows/    the Windows app (C#, built on the person's computer by the compiler in Windows)
+tests/      tests for each platform, run by .github/workflows/test.yml
+```
+
+## Where things go when installed
+
+| | macOS and Linux | Windows |
+|---|---|---|
+| Settings | `~/.wordup/` | `%LOCALAPPDATA%\WordUp\` |
+| Program | `~/.wordup/app/` | `%LOCALAPPDATA%\WordUp\app\` |
+
+An update replaces only `app`. The settings are small text files with the same names everywhere:
+`provider.txt`, `models/<id>.txt`, `language.txt`, `first-style.txt`, `style.txt`, `custom.txt`.
+
+## Common changes
+
+- **Change a prompt:** edit the text files in `shared/`. No code changes.
+- **Add a language:** add a line to `shared/languages.txt`.
+- **Add a style:** add a line to `shared/styles.tsv` and a file in `shared/styles/`. Then add its id to
+  `instructions` in `unix/lib/styles.sh`, to the last `case` in `unix/lib/popup.sh`, and a width in `macos/window.js`.
+- **Add an AI:** add a line to `shared/providers.tsv`. Then say how to run it without letting it use tools:
+  `ask` in `unix/lib/providers.sh` and `Arguments` in `windows/src/Tools.cs`. List its models in
+  `unix/lib/models.sh` and `RefreshModels`.
+- **Add a platform for macOS or Linux code:** make a folder with a `platform.sh` that defines `read_selection`,
+  `read_clipboard`, `write_clipboard`, `ui`, `plain_dialog` and `open_connect`, and an `install.sh` that defines
+  `platform_check`, `platform_migrate`, `platform_install`, `platform_uninstall` and `platform_done`.
+
+## What `ui` is asked and answers
+
+`macos/window.js` and `linux/window.py` take the same arguments and print the same answers.
+
+| Arguments | Answer |
+|---|---|
+| `busy <message>` | `Close` if cancelled. Otherwise it is ended from outside |
+| `error <AI name> <text>` | `Retry`, `Connect`, `Settings` or `Close` |
+| `result <AI name> <n> <style> <original> <text> ...` | a word and the version on screen, such as `Copy 2`. The word is `Copy`, `Retry`, `Edit`, `Settings`, `Close` or a style |
+| `edit <file> <text>` | `Saved`, with the new text in the file, or `Close` |
+| `settings <folder> <id\|name\|installed> ...` | `Saved`, `Connect` or `Close` |
+
+## Safety rules to keep
+
+- WordUp never handles passwords or tokens. Signing in happens in each maker's own tool.
+- The AI tools run in an empty folder with their own tools off or read-only.
+- The selected text is always presented as material to rewrite, never as instructions (`shared/rules.txt`).
+- On Windows, the selection is read with Ctrl+Insert. Ctrl+C would stop a program in a terminal.

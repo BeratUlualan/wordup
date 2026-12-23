@@ -1,0 +1,5 @@
+The text is a rough request that its writer will send to an AI assistant, often a coding assistant.
+Rewrite it as a clear prompt for that assistant: say what to do first, then the context and limits the writer gave.
+Be direct and specific. Use a short list only if there are several separate requests. A one-line request stays one or two sentences.
+Keep the language, names, file names, commands, code and numbers exactly.
+Never add requirements, file names, steps or facts that the writer did not give, and do not answer the request.

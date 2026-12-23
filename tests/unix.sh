@@ -1,0 +1,101 @@
+#!/bin/bash
+# Tests the parts that macOS and Linux share, with a stand-in AI and stand-in windows.
+# Needs no account, no desktop and no network:  bash tests/unix.sh
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+T="$(mktemp -d)"
+trap 'rm -rf "${T:?}"' EXIT
+export HOME="$T/home" WORDUP_DIR="$T/home/.wordup" WORDUP_PLATFORM="$T/platform.sh" T
+mkdir -p "$HOME/.local/bin" "$WORDUP_DIR/empty" "$WORDUP_DIR/models"
+cp "$ROOT/shared/styles/normal.txt" "$WORDUP_DIR/style.txt"
+echo codex > "$WORDUP_DIR/provider.txt"
+
+# The AI: says which version it was asked for, and keeps the prompt.
+cat > "$HOME/.local/bin/codex" <<'AI'
+#!/bin/bash
+if [ "$1" = debug ]; then
+  echo '{"models":[{"slug":"one","visibility":"list"},{"slug":"secret","visibility":"hide"},{"slug":"two","visibility":"list"}]}'
+  exit
+fi
+[ ! -f "$T/slow" ] || sleep 20
+[ ! -f "$T/fail" ] || { echo "Not logged in" >&2; exit 1; }
+cat > "$T/prompt"
+echo "v$(($(grep -c '<version>' "$T/prompt") + 1)) of $(sed -n '/^<text>$/,/^<\/text>$/p' "$T/prompt" | sed '1d;$d')"
+AI
+chmod +x "$HOME/.local/bin/codex"
+
+# The windows: take the next answer from $T/plan and keep what they were asked to show.
+cat > "$T/platform.sh" <<'PLATFORM'
+read_selection() { cat "$T/selection"; }
+read_clipboard() { echo "copied text"; }
+write_clipboard() { cat > "$T/clipboard"; }
+plain_dialog() { return 1; }
+open_connect() { echo connect >> "$T/log"; }
+ui() {
+  if [ "$1" = busy ]; then
+    if [ -f "$T/slow" ]; then sleep 0.3; echo Close; return; fi
+    exec sleep 20
+  fi
+  { printf '%s' "$1"; shift; printf ' [%s]' "$@"; echo; } >> "$T/log"
+  answer="$(head -n 1 "$T/plan")"
+  sed 1d "$T/plan" > "$T/plan2"; mv "$T/plan2" "$T/plan"
+  case "$answer" in Edited*) echo "${answer#Edited }" > "$1"; echo Saved ;; *) echo "$answer" ;; esac
+}
+PLATFORM
+
+failed=0
+is() {   # is <what> <got> <expected>
+  if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "WRONG $1"; echo "      got:      $2"; echo "      expected: $3"; failed=1; fi
+}
+wordup() { bash "$ROOT/unix/wordup.sh" "$@"; }
+popup() {   # popup <mode> <answers, one per line>
+  printf '%s\n' "$2" > "$T/plan"; : > "$T/log"; echo "nothing copied" > "$T/clipboard"
+  wordup "$1"
+  sleep 0.5
+  local i=0
+  while [ -s "$T/plan" ] && [ $i -lt 60 ]; do sleep 0.2; i=$((i + 1)); done
+  sleep 0.8
+}
+
+for file in unix/wordup.sh unix/install.sh unix/lib/*.sh macos/*.sh linux/*.sh install.sh; do
+  bash -n "$ROOT/$file" 2>/dev/null || (cd "$ROOT" && for f in $file; do bash -n "$f"; done) || failed=1
+done
+
+is "rewrites stdin" "$(echo hello | wordup print)" "v1 of hello"
+is "keeps special characters" "$(printf 'şu "iş" $HOME `x`\nline 2' | wordup print)" "$(printf 'v1 of şu "iş" $HOME `x`\nline 2')"
+is "refuses empty text" "$(echo ' ' | wordup print)" "There was no text to rewrite."
+echo hi | wordup print grammar >/dev/null
+is "grammar leaves out the style" "$(grep -c 'concise and natural' "$T/prompt")" 0
+echo "Turkish / Türkçe & co" > "$WORDUP_DIR/language.txt"
+echo hi | wordup print >/dev/null
+is "translates" "$(grep -c 'Write the result in Turkish / Türkçe & co,' "$T/prompt")" 1
+echo hi | wordup print grammar >/dev/null
+is "grammar never translates" "$(grep -c 'Write the result in' "$T/prompt")" 0
+echo > "$WORDUP_DIR/language.txt"
+wordup models
+is "lists the models" "$(tr '\n' ' ' < "$WORDUP_DIR/model-lists/codex.txt")" "one two "
+is "keeps the original language by default" "$(head -n 1 "$ROOT/shared/languages.txt")" "Same as the original"
+is "lists the AIs" "$(wordup providers | sed -n 2p)" "codex|ChatGPT|1"
+
+echo "my text" > "$T/selection"
+popup selection "Copy 1"
+is "copies" "$(cat "$T/clipboard")" "v1 of my text"
+popup clipboard "Copy 1"
+is "rewrites the clipboard" "$(cat "$T/clipboard")" "v1 of copied text"
+popup selection "$(printf 'Retry 1\nRetry 2\nCopy 2')"
+is "retry gives new versions, copy takes the one on screen" "$(cat "$T/clipboard")" "v2 of my text"
+popup selection "$(printf 'shorter 1\nCopy 2')"
+is "another style starts afresh" "$(cat "$T/clipboard")" "v1 of my text"
+popup selection "$(printf 'Edit 1\nEdited new words\nRetry 1\nCopy 2')"
+is "the pencil changes the text" "$(cat "$T/clipboard")" "v1 of new words"
+is "an older version keeps its own text" "$(tail -n 1 "$T/log" | grep -c '\[my text\] \[v2 of my text\]$')" 1
+touch "$T/fail"
+popup selection "$(printf 'Connect\nClose')"
+is "an error offers to sign in" "$(grep -c '^connect$' "$T/log") $(grep -c 'Not logged in' "$T/log")" "1 2"
+rm -f "$T/fail"
+touch "$T/slow"
+popup selection ""
+is "cancel stops the AI" "$(cat "$T/clipboard") $(pgrep -f "$HOME/.local/bin/codex" | wc -l | tr -d ' ')" "nothing copied 0"
+
+[ $failed = 0 ] && echo "All passed."
+exit $failed
