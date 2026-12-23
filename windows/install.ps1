@@ -11,7 +11,8 @@ $links = @(
     (Join-Path ([Environment]::GetFolderPath('Programs')) 'WordUp.lnk'))
 
 function Stop-WordUp {
-    Get-Process WordUp -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | ForEach-Object {
+    # Not the full path: Windows can write the same folder in a short and a long way.
+    Get-Process WordUp -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\app\WordUp.exe' } | ForEach-Object {
         $_ | Stop-Process -Force
         $_.WaitForExit(5000) | Out-Null
     }

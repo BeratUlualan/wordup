@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 xclip wl-clipboard xvfb xdotool dbus-x11 shellcheck
       - run: shellcheck -S error install.sh unix/*.sh unix/lib/*.sh macos/*.sh linux/*.sh tests/*.sh
       - run: bash tests/unix.sh
@@ -18,13 +18,13 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: /bin/bash tests/unix.sh
       - run: /bin/bash tests/macos.sh
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows.ps1
         shell: cmd

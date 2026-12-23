@@ -42,8 +42,10 @@ add_service() {
     sed -e "s/@NAME@/$1/" -e /NSSendTypes/d "$SRC/macos/service/Info.plist" > "$contents/Info.plist"
   fi
   sed -e "s/@MODE@/$2/" -e "s/@INPUT@/$3/" "$SRC/macos/service/document.wflow" > "$contents/document.wflow"
+  # The shortcut needs the item in the Services menu. The right-click menu stays without it,
+  # because many apps leave services out there.
   defaults write pbs NSServicesStatus -dict-add "\"(null) - $1 - runWorkflowAsService\"" \
-    "{ key_equivalent = \"$4\"; enabled_context_menu = 1; enabled_services_menu = 1; presentation_modes = { ContextMenu = 1; ServicesMenu = 1; }; }" ||
+    "{ key_equivalent = \"$4\"; enabled_context_menu = 0; enabled_services_menu = 1; presentation_modes = { ContextMenu = 0; ServicesMenu = 1; }; }" ||
     echo "Couldn't set a shortcut. Set it in System Settings > Keyboard > Keyboard Shortcuts > Services."
 }
 
@@ -57,7 +59,7 @@ platform_install() {
 
 platform_done() {
   echo "Done. Quit and reopen your apps. Then:"
-  echo "  Select text and press Ctrl+Option+Cmd+R, or right-click > Services > WordUp."
+  echo "  Select text and press Ctrl+Option+Cmd+R."
   echo "  If an app ignores that, copy the text and press Ctrl+Option+Cmd+C."
   echo "  To change the AI, the language or the style, press the gear in the popup."
 }

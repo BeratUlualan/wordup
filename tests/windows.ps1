@@ -2,25 +2,33 @@
 # Meant for a clean machine such as a GitHub runner:  powershell -File tests\windows.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$temp = Join-Path ([IO.Path]::GetTempPath()) ('wordup-test-' + [Guid]::NewGuid())
+$temp = Join-Path "$env:LOCALAPPDATA\Temp" ('wordup-test-' + [Guid]::NewGuid())
 New-Item -ItemType Directory "$temp\bin" | Out-Null
 $env:WORDUP_DIR = "$temp\data"
 $env:Path = "$temp\bin;$env:Path"
 
-# A batch file, like the tools that npm installs. It repeats its last line of text.
-Set-Content "$temp\bin\codex.cmd" "@powershell -NoProfile -ExecutionPolicy Bypass -File `"$temp\bin\codex.ps1`" %*"
-Set-Content "$temp\bin\codex.ps1" @'
-if ($args[0] -eq 'debug') { '{"models":[{"slug":"one","visibility":"list"},{"slug":"secret","visibility":"hide"}]}'; exit }
-$reader = New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))
-$lines = $reader.ReadToEnd().Trim() -split "`n"
-[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
-'answer to ' + $lines[-2]
+# The stand-in AI: a batch file, like the tools that npm installs, that starts a small program.
+# It repeats the text it was asked to rewrite.
+Set-Content "$temp\fake.cs" @'
+using System; using System.IO; using System.Text;
+class Fake {
+    static void Main(string[] args) {
+        var utf8 = new UTF8Encoding(false);
+        using (var output = new StreamWriter(Console.OpenStandardOutput(), utf8)) {
+            if (args[0] == "debug") { output.Write("{\"models\":[{\"slug\":\"one\",\"visibility\":\"list\"},{\"slug\":\"secret\",\"visibility\":\"hide\"}]}"); return; }
+            string[] lines = new StreamReader(Console.OpenStandardInput(), utf8).ReadToEnd().Trim().Split('\n');
+            output.WriteLine("answer to " + lines[lines.Length - 2]);
+        }
+    }
+}
 '@
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$temp\bin\fake.exe" "$temp\fake.cs"
+Set-Content "$temp\bin\codex.cmd" '@"%~dp0fake.exe" %*'
 
 $failed = $false
 function Test($What, $Got, $Expected) {
     if ($Got -ceq $Expected) { Write-Host "ok    $What" }
-    else { Write-Host "WRONG $What`n      got:      $Got`n      expected: $Expected"; $script:failed = $true }
+    else { Write-Host "::error::$What. Got: $Got. Expected: $Expected"; Write-Host "WRONG $What`n      got:      $Got`n      expected: $Expected"; $script:failed = $true }
 }
 try {
     & "$root\install.ps1" codex
@@ -39,6 +47,11 @@ try {
         Test "opens $arguments" $w.HasExited $false
         $w | Stop-Process -Force -ErrorAction SilentlyContinue
     }
+}
+catch {
+    # GitHub shows lines that start with ::error:: on the page of the run.
+    Write-Host "::error::$($_.Exception.Message) $($_.InvocationInfo.PositionMessage -replace '\s+', ' ')"
+    $failed = $true
 }
 finally {
     & "$root\install.ps1" uninstall

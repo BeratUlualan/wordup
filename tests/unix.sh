@@ -45,7 +45,7 @@ PLATFORM
 
 failed=0
 is() {   # is <what> <got> <expected>
-  if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "WRONG $1"; echo "      got:      $2"; echo "      expected: $3"; failed=1; fi
+  if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "::error::$1. Got: $2. Expected: $3"; echo "WRONG $1"; echo "      got:      $2"; echo "      expected: $3"; failed=1; fi
 }
 wordup() { bash "$ROOT/unix/wordup.sh" "$@"; }
 popup() {   # popup <mode> <answers, one per line>

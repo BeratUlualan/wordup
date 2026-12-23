@@ -24,7 +24,7 @@ for _ in $(seq 40); do
   [ "$(xclip -o -selection clipboard)" = old ] || break
 done
 got="$(xclip -o -selection clipboard)"
-[ "$got" = "answer to selected words" ] || { echo "WRONG the clipboard holds: $got"; exit 1; }
+[ "$got" = "answer to selected words" ] || { echo "::error::The clipboard holds: $got"; exit 1; }
 echo "ok    rewrites the selection and copies the answer"
 "$ROOT/install.sh" uninstall
 [ ! -e "$HOME/.wordup" ]

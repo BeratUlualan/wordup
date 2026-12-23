@@ -5,6 +5,7 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export HOME="$(mktemp -d)"
 trap 'rm -rf "${HOME:?}"' EXIT
+trap 'echo "::error::macOS test stopped at line $LINENO"' ERR
 mkdir -p "$HOME/.local/bin"
 cat > "$HOME/.local/bin/codex" <<'AI'
 #!/bin/bash
@@ -23,7 +24,10 @@ opens() {   # opens <what> <arguments>: the window is drawn without an error and
   osascript -l JavaScript "$WORDUP_APP/platform/window.js" "$@" 2> "$HOME/error" &
   pid=$!
   sleep 5
-  if ! kill "$pid" 2>/dev/null; then echo "WRONG $what closed by itself:"; cat "$HOME/error"; exit 1; fi
+  if ! kill "$pid" 2>/dev/null; then
+    echo "::error::The $what window closed by itself: $(tr '\n' ' ' < "$HOME/error")"
+    exit 1
+  fi
   echo "ok    $what opens"
 }
 opens busy busy "Rewriting..."

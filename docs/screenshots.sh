@@ -1,0 +1,36 @@
+#!/bin/bash
+# Takes the pictures for the README on macOS, with example text and settings instead of your own.
+#   bash docs/screenshots.sh
+# Click each window when it appears. The first time, macOS may ask you to allow screen recording for Terminal.
+set -eu
+[ "$(uname)" = Darwin ] || { echo "Run this on a Mac."; exit 1; }
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export WORDUP_APP="$ROOT" WORDUP_DIR
+WORDUP_DIR="$(mktemp -d)"
+trap 'rm -rf "${WORDUP_DIR:?}"' EXIT
+mkdir -p "$WORDUP_DIR/models" "$WORDUP_DIR/model-lists"
+echo codex > "$WORDUP_DIR/provider.txt"
+echo English > "$WORDUP_DIR/language.txt"
+cp "$ROOT/shared/styles/normal.txt" "$WORDUP_DIR/style.txt"
+
+picture() {   # picture <file> <window arguments>
+  local file="$1" pid
+  shift
+  osascript -l JavaScript "$ROOT/macos/window.js" "$@" >/dev/null 2>&1 &
+  pid=$!
+  sleep 2
+  echo "Click the WordUp window ($file)."
+  screencapture -o -w "$WORDUP_DIR/$file" || true
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  if [ -s "$WORDUP_DIR/$file" ]; then mv "$WORDUP_DIR/$file" "$ROOT/docs/$file"; echo "  Saved docs/$file"
+  else echo "  Skipped, the old picture stays."; fi
+}
+
+before="do we have any jira stories that we need to work on them?"
+picture popup.png result "ChatGPT  -  English" 2 \
+  normal "$before" "Do we have any Jira stories to work on?" \
+  normal "$before" "Are there any Jira stories we should be working on?"
+picture settings.png settings "$WORDUP_DIR" "claude|Claude|1" "codex|ChatGPT|1" "antigravity|Google AI (Gemini)|0" \
+  "gemini|Gemini Code Assist (company license)|0" "copilot|GitHub Copilot|0" "cursor|Cursor|0" "custom|Other (your own command)|1"
+picture edit.png edit "$WORDUP_DIR/edited" "$before"
