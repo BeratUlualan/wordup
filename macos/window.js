@@ -12,6 +12,7 @@ const actions = {};       // tag -> what to do without closing the window
 const CLOSE = 1, RETRY = 2, COPY = 3, SETTINGS = 4, CONNECT = 5, PREVIOUS = 6, NEXT = 7, EDIT = 8, PICK = 9,
   CHANGES = 10, NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13;
 const WIDTHS = [68, 70, 68, 80, 78, 86];     // of the style buttons
+const SOLID = 0.85;                          // how solid the windows are: 1 is only frosted, less lets more through
 const MOST_STYLES = 8;                       // of your own
 let STYLES = [], MINE = [], LANGUAGES = [], SAME = '';
 
@@ -70,12 +71,18 @@ function makeWindow(title, w, h) {
   const all = $.NSMakeRect(0, 0, w, h + bar);
   const win = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(all, 1 | 2 | (1 << 15), 2, false);
   win.setTitlebarAppearsTransparent(true);
-  // Frosted glass, as in the menus of macOS. "Reduce transparency" in System Settings makes it solid.
+  // Frosted glass behind everything else. "Reduce transparency" in System Settings makes it solid.
   const glass = $.NSVisualEffectView.alloc.initWithFrame(all);
-  glass.setMaterial(6);                          // the material of popovers
+  glass.setMaterial(13);                         // the material of floating panels, clearer than that of windows
   glass.setBlendingMode(0);                      // shows what is behind the window
   glass.setState(1);                             // also while another app is in front
-  win.setContentView(glass);
+  glass.setAutoresizingMask(2 | 16);
+  if (!$.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency) {
+    win.setOpaque(false);
+    win.setBackgroundColor($.NSColor.clearColor);
+    glass.setAlphaValue(SOLID);
+  }
+  win.contentView.addSubview(glass);
   // The standard red button, wired to the same action as Close and Cancel.
   const red = win.standardWindowButton(0);
   red.setTag(CLOSE);
@@ -387,8 +394,8 @@ function showResult(name, at, versions) {
   const old = addLabel(win, '', 18, h - 50, w - 68, 16);
   old.cell.setLineBreakMode(4);                  // cut long text with ...
   addIcon(win, 'pencil.pdf', '\u270E\uFE0E', EDIT, w - 42, h - 54, 24, 22, 'e', 'Edit the original text').setBordered(false);
-  // What is above the text stays at the top when the window grows.
-  for (let i = 0; i < Number(win.contentView.subviews.count); i++) win.contentView.subviews.objectAtIndex(i).setAutoresizingMask(8);
+  // What is above the text stays at the top when the window grows. The first view is the glass.
+  for (let i = 1; i < Number(win.contentView.subviews.count); i++) win.contentView.subviews.objectAtIndex(i).setAutoresizingMask(8);
   const view = addText(win, versions[at - 1].text, 15, 108 + own, w - 30, th, false);
   view.enclosingScrollView.setAutoresizingMask(16);
 
