@@ -90,7 +90,9 @@ try {
 
     # Stopping a tool also stops what it started.
     $shell = Start-Process cmd.exe '/c ping -n 60 127.0.0.1 > nul' -PassThru -WindowStyle Hidden
-    $job = $code.GetType('WordUp.Job').GetConstructors($any)[0].Invoke(@($shell))
+    $arguments = New-Object object[] 1
+    $arguments[0] = $shell.PSObject.BaseObject      # the process itself, without PowerShell's wrapper
+    $job = $code.GetType('WordUp.Job').GetConstructors($any)[0].Invoke($arguments)
     Test 'stops a tool' ((Method 'Job' 'Stop').Invoke($job, @())) $true
     Test 'the tool has ended' ($shell.WaitForExit(5000)) $true
 
