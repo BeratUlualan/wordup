@@ -159,6 +159,12 @@ namespace WordUp
             language.Items.AddRange(Shared.Languages);
             if (!Shared.Languages.Contains(now)) language.Items.Add(now);
             language.SelectedItem = now;
+            // Only as wide as the name on show. The lists open wider.
+            foreach (ComboBox box in new[] { menu, language })
+            {
+                box.Width = Math.Min(240, TextRenderer.MeasureText(box.Text, Font).Width + 36);
+                box.DropDownWidth = 240;
+            }
         }
 
         void PickProvider()

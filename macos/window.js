@@ -566,8 +566,10 @@ function showResult(name, at, versions) {
     const th = Math.max(30, f.height - bar - fixed());
     let y = bar;
     function put(v, x, dy, width, height) { v.setFrame($.NSMakeRect(x, f.height - y - dy - height, width, height)); }
-    put(menu, 14, 0, 230, 24);
-    const lw = Math.min(170, 34 + tongue.length * 7.5);
+    // Only as wide as the name on show. The list itself opens as wide as it needs.
+    function wide(text) { return Math.min(230, 38 + Math.ceil(text.length * 7.8)); }
+    put(menu, 14, 0, wide(here ? here[1] : name), 24);
+    const lw = wide(tongue);
     put(language, w - 50 - lw, 0, lw, 24);
     put(gear, w - 44, 0, 24, 24);
     y += 30;
