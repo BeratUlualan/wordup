@@ -53,13 +53,15 @@ ayarlarınıza ekleyeceğiniz iki komutu gösterir.
 
 | Düğme | Ne yapar? |
 |---|---|
+| Üstteki yapay zekâ ve dil | Başka bir yapay zekâya veya dile geçer, metni onunla yeniden yazar ve seçimi hatırlar |
 | Normal, Shorter, Formal, Friendlier, Grammar, AI prompt | Orijinal metninizi o stille yeniden yazar. Renkli olan, ekrandaki stildir |
-| Kendi stilleriniz | Aynısını sizin talimatınızla yapar. Diğer stillerin altındadır |
+| Kendi stilleriniz | Aynısını sizin talimatınızla yapar. Diğer stillerden sonra gelir |
+| Original | Orijinal metni açar |
 | Kalem | Orijinal metni değiştirip yeniden yazdırır |
-| Changes | Eklenen ve çıkarılan yerleri işaretler. Tekrar basana kadar açık kalır. **Copy** her zaman temiz metni kopyalar |
+| Clean, Changes | **Clean** yeni metindir, içine yazabilirsiniz. **Changes** eklenen ve çıkarılan yerleri işaretler. Siz değiştirmedikçe Grammar Changes ile, diğer stiller Clean ile açılır |
 | Retry | Aynı stilde farklı bir versiyon verir |
 | Oklar | Bütün versiyonlar arasında gezdirir |
-| Copy | Ekrandaki versiyonu kopyalar ve pencereyi kapatır |
+| Copy text | Temiz metni, yazdıklarınızla birlikte kopyalar ve pencereyi kapatır |
 | Dişli | Ayarları açar |
 
 <img src="docs/edit.png" width="520" alt="Orijinal metni düzenleme">
@@ -67,6 +69,8 @@ ayarlarınıza ekleyeceğiniz iki komutu gösterir.
 <img src="docs/changes.png" width="520" alt="İşaretlenmiş değişiklikler">
 
 Bir düğmenin kısayolunu görmek için üzerine gelin. Esc, kopyalamadan kapatır.
+Return kopyalar. Metnin içine yazarken Cmd + Return, Windows ve Linux'ta Ctrl + Enter kullanın.
+Pencereyi kenarından çekip büyütebilirsiniz, boyutunu hatırlar.
 
 ### Yapay zekâ hata yapabilir
 

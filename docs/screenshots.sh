@@ -13,6 +13,7 @@ mkdir -p "$WORDUP_DIR/styles"
 printf 'my-1\tBritish\n' > "$WORDUP_DIR/styles.tsv"
 echo "Rewrite the text in British English, as you would to a colleague. Keep it short." > "$WORDUP_DIR/styles/my-1.txt"
 echo codex > "$WORDUP_DIR/provider.txt"
+printf 'claude|Claude|1\ncodex|ChatGPT|1\n' > "$WORDUP_DIR/connected.txt"
 echo English > "$WORDUP_DIR/language.txt"
 cp "$ROOT/shared/styles/normal.txt" "$WORDUP_DIR/style.txt"
 
@@ -34,7 +35,7 @@ before="do we have any jira stories that we need to work on them?"
 picture popup.png result "ChatGPT  -  English" 2 \
   normal "$before" "Do we have any Jira stories to work on?" \
   normal "$before" "Are there any Jira stories we should be working on?"
-echo on > "$WORDUP_DIR/changes.txt"
+echo open > "$WORDUP_DIR/original.txt"
 picture changes.png result "ChatGPT  -  English" 1 grammar "$before" "Do we have any Jira stories that we need to work on?"
 picture settings.png settings "$WORDUP_DIR" "claude|Claude|1" "codex|ChatGPT|1" "antigravity|Google AI (Gemini)|0" \
   "gemini|Gemini Code Assist (company license)|0" "copilot|GitHub Copilot|0" "cursor|Cursor|0" "grok|Grok|0" "kimi|Kimi|0" "mistral|Mistral (Vibe, Le Chat)|0" "ollama|Local model (Ollama)|1" "custom|Other (your own command)|1"

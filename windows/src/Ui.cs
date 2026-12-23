@@ -94,6 +94,40 @@ namespace WordUp
             return new Label { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 2), UseMnemonic = false };
         }
 
+        /// <summary>A flat button for a choice, such as a style. Only Copy has the accent color.</summary>
+        public static Button Pill(string text, Action click, ToolTip tips, string tip)
+        {
+            Button b = Button(text, click, tips, tip);
+            b.UseMnemonic = false;
+            b.MinimumSize = new Size(48, 28);
+            b.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            b.Padding = new Padding(4, 0, 4, 0);
+            b.Margin = new Padding(3, 3, 3, 3);
+            b.FlatStyle = FlatStyle.Flat;
+            b.FlatAppearance.BorderSize = 0;
+            Choose(b, false);
+            return b;
+        }
+        public static void Choose(Button b, bool on)
+        {
+            b.BackColor = on ? ControlPaint.LightLight(Accent) : SystemColors.Control;
+            b.ForeColor = on ? ControlPaint.Dark(Accent, 0.1f) : SystemColors.ControlText;
+        }
+
+        /// <summary>A flat menu with a list to choose from.</summary>
+        public static ComboBox Menu(int width)
+        {
+            return new ComboBox { Width = width, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, MaxDropDownItems = 16, TabStop = false };
+        }
+
+        /// <summary>Adds a row that is as high as its content, or one that takes the room that is left.</summary>
+        public static void AddRow(TableLayoutPanel t, Control c, bool rest = false)
+        {
+            t.RowCount = t.Controls.Count + 1;
+            t.RowStyles.Add(rest ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
+            t.Controls.Add(c, 0, t.RowCount - 1);
+        }
+
         /// <summary>A small line in the middle that opens a web page.</summary>
         public static LinkLabel Link(string text, string address)
         {

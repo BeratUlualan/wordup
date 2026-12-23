@@ -55,6 +55,9 @@ popup() {
   local texts=() styles=() originals=() args
   TMP="$(mktemp -d)" || return 1
   trap 'rm -rf "$TMP"' EXIT
+  export WORDUP_TMP="$TMP"
+  # For the menu in the popup. It is ready long before the AI has answered.
+  (list_providers > "$TMP/connected"; mv "$TMP/connected" "$DIR/connected.txt") &
   while :; do
     # Retry must differ from earlier versions in the same style. Correcting grammar has one right answer.
     tried=""
@@ -101,6 +104,15 @@ popup() {
         answer="$(plain_dialog "$kind" "$text" 2>/dev/null)"
       button="${answer%% *}"
       case "$answer" in *" "*) at="${answer##* }" ;; esac
+      # Versions that the person changed in the window
+      i=0
+      while [ $i -lt ${#texts[@]} ]; do
+        i=$((i + 1))
+        if [ -f "$TMP/text-$i" ]; then
+          text="$(cat "$TMP/text-$i"; echo x)"; texts[$((i - 1))]="${text%x}"
+          rm -f "$TMP/text-$i"
+        fi
+      done
       case "$button" in
         Connect) open_connect ;;
         Edit)

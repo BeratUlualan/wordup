@@ -7,10 +7,10 @@
 // osascript -l JavaScript window.js settings <folder> <id|name|installed>...   -> Saved, Connect or Close
 ObjC.import('Cocoa');
 
-let app, handler;
+let app, handler, delegate = {};               // delegate: what to do when the window or text changes
 const actions = {};       // tag -> what to do without closing the window
 const CLOSE = 1, RETRY = 2, COPY = 3, SETTINGS = 4, CONNECT = 5, PREVIOUS = 6, NEXT = 7, EDIT = 8, PICK = 9,
-  CHANGES = 10, NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13;
+  NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13, VIEW = 14, ORIGINAL = 15, PICK_LANGUAGE = 16, TOGGLE = 17;
 const WIDTHS = [68, 70, 68, 80, 78, 86];     // of the style buttons
 const SOLID = 0.85;                          // how solid the windows are: 1 is only frosted, less lets more through
 const MOST_STYLES = 8;                       // of your own
@@ -47,7 +47,10 @@ function start() {
           const tag = Number(sender.tag);
           if (actions[tag]) actions[tag](); else app.stopModalWithCode(tag);
         }
-      }
+      },
+      'windowDidResize:': { types: ['void', ['id']], implementation: function () { if (delegate.resize) delegate.resize(); } },
+      'windowDidEndLiveResize:': { types: ['void', ['id']], implementation: function () { if (delegate.resized) delegate.resized(); } },
+      'textDidChange:': { types: ['void', ['id']], implementation: function () { if (delegate.text) delegate.text(); } }
     }
   });
   handler = $.RewriteHandler.alloc.init;
@@ -65,11 +68,13 @@ function start() {
   app.setMainMenu(bar);
 }
 
-function makeWindow(title, w, h) {
+function titleBar() { return $.NSWindow.frameRectForContentRectStyleMask($.NSMakeRect(0, 0, 100, 100), 1 | 2).size.height - 100; }
+
+function makeWindow(title, w, h, resizable) {
   // The background goes on behind the title bar, so the window is higher by that much.
-  const bar = $.NSWindow.frameRectForContentRectStyleMask($.NSMakeRect(0, 0, w, h), 1 | 2).size.height - h;
+  const bar = titleBar();
   const all = $.NSMakeRect(0, 0, w, h + bar);
-  const win = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(all, 1 | 2 | (1 << 15), 2, false);
+  const win = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(all, 1 | 2 | (1 << 15) | (resizable ? 8 : 0), 2, false);
   win.setTitlebarAppearsTransparent(true);
   // Frosted glass behind everything else. "Reduce transparency" in System Settings makes it solid.
   const glass = $.NSVisualEffectView.alloc.initWithFrame(all);
@@ -226,9 +231,10 @@ function addText(win, text, x, y, w, h, editable) {
   return t;
 }
 
-function show(win) {
+function show(win, noFocus) {
   app.activateIgnoringOtherApps(true);
   win.makeKeyAndOrderFront($());
+  if (noFocus) win.makeFirstResponder($());      // so that Return presses the main button instead of typing
   const code = Number(app.runModalForWindow(win));
   rememberPlace(win);
   win.orderOut($());
@@ -250,13 +256,14 @@ function addTop(win, text, w, h) {
   return label;
 }
 
-function textHeight(text) {
+function textHeight(text, width, most) {
+  const inLine = Math.floor((width || 486) / 7.84);
   // Chinese, Japanese and Korean characters are about twice as wide.
   const lines = text.split('\n').reduce(function (n, l) {
     const wide = (l.match(/[\u1100-\u11FF\u2E80-\uD7AF\uF900-\uFAFF\uFF00-\uFF60]/g) || []).length;
-    return n + Math.max(1, Math.ceil((l.length + wide) / 62));
+    return n + Math.max(1, Math.ceil((l.length + wide) / inLine));
   }, 0);
-  return Math.min(360, lines * 19 + 8);
+  return Math.min(most || 360, lines * 19 + 8);
 }
 
 // ---- Which words changed between the original and the rewrite. linux/changes.py and
@@ -363,11 +370,10 @@ function showEdit(file, text) {
   return 'Saved';
 }
 
-// The text on screen, with the changes marked or without.
+// The text on screen, with the changes marked or without. The spaces around a changed word stay unmarked.
 function drawText(view, pieces) {
-  const store = view.textStorage;
   view.setString($(pieces.map(function (p) { return p[1]; }).join('')));
-  const everything = $.NSMakeRange(0, Number(store.length));
+  const store = view.textStorage, everything = $.NSMakeRange(0, Number(store.length));
   // The names of these attributes are their values in AppKit.
   store.removeAttributeRange($('NSBackgroundColor'), everything);
   store.removeAttributeRange($('NSStrikethrough'), everything);
@@ -375,9 +381,10 @@ function drawText(view, pieces) {
   store.addAttributeValueRange($('NSFont'), $.NSFont.systemFontOfSize(14), everything);
   let from = 0;
   pieces.forEach(function (p) {
-    const range = $.NSMakeRange(from, p[1].length);
+    const words = p[1].trim();
+    const range = $.NSMakeRange(from + p[1].indexOf(words), words.length);
     from += p[1].length;
-    if (p[0] === '+') store.addAttributeValueRange($('NSBackgroundColor'), $.NSColor.systemGreenColor.colorWithAlphaComponent(0.28), range);
+    if (p[0] === '+') store.addAttributeValueRange($('NSBackgroundColor'), $.NSColor.systemGreenColor.colorWithAlphaComponent(0.25), range);
     if (p[0] === '-') {
       store.addAttributeValueRange($('NSStrikethrough'), $(1), range);
       store.addAttributeValueRange($('NSColor'), $.NSColor.systemRedColor, range);
@@ -385,99 +392,335 @@ function drawText(view, pieces) {
   });
 }
 
+// A rounded box. It only draws, so what belongs in it is added after it and lies on top.
+function addBox(win, radius, fill, border) {
+  const b = $.NSBox.alloc.initWithFrame($.NSMakeRect(0, 0, 10, 10));
+  b.setBoxType(4);                               // the kind with colors of its own
+  b.setTitlePosition(0);
+  b.setCornerRadius(radius);
+  b.setBorderWidth(border ? 1 : 0);
+  if (border) b.setBorderColor(border);
+  b.setFillColor(fill);
+  win.contentView.addSubview(b);
+  return b;
+}
+
+// A menu that shows its choice as plain text with a small arrow.
+function addMenu(win, items, chosen, tag, tip) {
+  const m = $.NSPopUpButton.alloc.initWithFramePullsDown($.NSMakeRect(0, 0, 10, 10), false);
+  items.forEach(function (i) { m.addItemWithTitle($(i)); });
+  m.selectItemAtIndex(Math.max(0, items.indexOf(chosen)));
+  m.setBordered(false);
+  m.setFont($.NSFont.systemFontOfSize(13));
+  m.setToolTip($(tip));
+  m.setTag(tag);
+  m.setTarget(handler);
+  m.setAction('act:');
+  win.contentView.addSubview(m);
+  return m;
+}
+
+function plainButton(win, title, tag, size, color) {
+  const b = addButton(win, title, tag, 0, 0, 10, 10, '');
+  b.setBordered(false);
+  b.setFont($.NSFont.systemFontOfSize(size));
+  tint(b, color);
+  return b;
+}
+function tint(button, color) {
+  try { button.setContentTintColor(color); } catch (e) { /* before macOS 10.14 */ }
+}
+
 function showResult(name, at, versions) {
-  const w = 520, own = Math.ceil(MINE.length / 4) * 32;       // the rows of your own styles
-  const th = Math.max.apply(null, versions.map(function (v) { return textHeight(v.text.trim()); })), h = th + 162 + own;
-  const win = makeWindow('WordUp', w, h);
-  addTop(win, name, w, h);
+  const dir = env('WORDUP_DIR'), gray = $.NSColor.secondaryLabelColor;
+  const all = STYLES.concat(MINE);
 
-  const old = addLabel(win, '', 18, h - 50, w - 68, 16);
-  old.cell.setLineBreakMode(4);                  // cut long text with ...
-  addIcon(win, 'pencil.pdf', '\u270E\uFE0E', EDIT, w - 42, h - 54, 24, 22, 'e', 'Edit the original text').setBordered(false);
-  // What is above the text stays at the top when the window grows. The first view is the glass.
-  for (let i = 1; i < Number(win.contentView.subviews.count); i++) win.contentView.subviews.objectAtIndex(i).setAutoresizingMask(8);
-  const view = addText(win, versions[at - 1].text, 15, 108 + own, w - 30, th, false);
-  view.enclosingScrollView.setAutoresizingMask(16);
+  // The size that the person gave the window, else one that fits the text.
+  const size = readFile(dir + '/size.txt').split(' ').map(Number);
+  const sized = size.length === 2 && size[0] >= 520 && size[1] >= 40;
+  let w = sized ? size[0] : 600, wanted = sized ? size[1] : 0;
+  let open = readFile(dir + '/original.txt') === 'open';
 
-  function addStyle(s, i, x, y, width) {
-    const b = addButton(win, s.name, s.tag, x, y, width, 26, '');
-    b.setButtonType(1);                          // stays pressed for the style on screen
-    b.setControlSize(1);
-    b.setFont($.NSFont.systemFontOfSize(11));
+  // Your own styles follow the others and continue on the next line.
+  const widths = all.map(function (s) { return s.w || Math.min(160, 26 + Math.ceil(s.name.length * 6.6)); });
+  function rows(width) {
+    let x = 0, row = 0;
+    return widths.map(function (sw) {
+      if (x > 0 && x + sw > width - 40) { x = 0; row += 1; }
+      const place = { x: 20 + x, row: row };
+      x += sw + 6;
+      return place;
+    });
+  }
+  function current() { return versions[at - 1]; }
+  function originalHeight() { return open ? textHeight(current().original.trim(), w - 64, 122) + 14 : 0; }
+  // Everything but the text itself
+  function fixed() { return 274 + rows(w)[all.length - 1].row * 32 + (open ? originalHeight() + 8 : 0); }
+
+  const win = makeWindow('WordUp', w, fixed() + 60, true), bar = titleBar();
+  win.setContentMinSize($.NSMakeSize(520, 380));
+
+  // ---- The AI and the language
+  const connected = readFile(dir + '/connected.txt').split('\n').map(function (l) { return l.split('|'); })
+    .filter(function (p) { return p[2] === '1' && (p[0] !== 'custom' || readFile(dir + '/custom.txt')); });
+  const ai = readFile(dir + '/provider.txt'), here = connected.find(function (p) { return p[0] === ai; });
+  const menu = addMenu(win, here ? connected.map(function (p) { return p[1]; }) : [name], here ? here[1] : name, PICK, 'The AI. Another one rewrites your text again');
+  const tongue = readFile(dir + '/language.txt') || SAME;
+  const tongues = LANGUAGES.indexOf(tongue) < 0 ? LANGUAGES.concat(tongue) : LANGUAGES;
+  const language = addMenu(win, tongues, tongue, PICK_LANGUAGE, 'Write in this language');
+  const gear = addIcon(win, 'gearshape', '\u2699\uFE0E', SETTINGS, 0, 0, 24, 22, ',', 'Settings');
+  gear.setBordered(false);
+  const line = $.NSBox.alloc.initWithFrame($.NSMakeRect(0, 0, 10, 1));
+  line.setBoxType(2);                            // a separator
+  win.contentView.addSubview(line);
+
+  // ---- Styles
+  const heading = addLabel(win, 'Writing style', 0, 0, 10, 16);
+  const hint = addLabel(win, '\u2318 1\u2013' + Math.min(9, all.length), 0, 0, 10, 16);
+  hint.setAlignment(2);
+  const pills = all.map(function () { return addBox(win, 7, $.NSColor.clearColor); });
+  const buttons = all.map(function (s, i) {
+    const b = plainButton(win, s.name, s.tag, 12, $.NSColor.labelColor);
     b.cell.setLineBreakMode(4);
     if (i < 9) return withKey(b, String(i + 1), s.tip);
     b.setToolTip($(s.tip));
     return b;
-  }
-  let x = 20;
-  const all = STYLES.concat(MINE), buttons = STYLES.map(function (s, i) {
-    const b = addStyle(s, i, x, 70 + own, s.w);
-    x += s.w + 6;
-    return b;
-  }).concat(MINE.map(function (s, i) {
-    return addStyle(s, STYLES.length + i, 20 + (i % 4) * 121, 70 + own - 32 * (Math.floor(i / 4) + 1), 115);
-  }));
+  });
 
+  // ---- The rewrite
+  const card = addBox(win, 10, $.NSColor.textBackgroundColor.colorWithAlphaComponent(0.8), $.NSColor.separatorColor);
+  const suggested = addLabel(win, 'Suggested rewrite', 0, 0, 10, 18);
+  suggested.setFont($.NSFont.boldSystemFontOfSize(13));
+  suggested.setTextColor($.NSColor.labelColor);
+  const view = addText(win, '', 0, 0, w - 56, 60, true), scroll = view.enclosingScrollView;
+  scroll.setBorderType(0);
+  scroll.setDrawsBackground(false);
+  view.setDrawsBackground(false);
+  view.setAutoresizingMask(2);
+  view.setDelegate(handler);
+  const segments = $.NSSegmentedControl.alloc.initWithFrame($.NSMakeRect(0, 0, 140, 24));
+  segments.setSegmentCount(2);
+  ['Clean', 'Changes'].forEach(function (t, i) {
+    segments.setLabelForSegment($(t), i);
+    segments.setWidthForSegment(66, i);
+  });
+  segments.setTag(VIEW);
+  segments.setTarget(handler);
+  segments.setAction('act:');
+  win.contentView.addSubview(segments);
+  const changed = addLabel(win, '', 0, 0, 10, 16), words = addLabel(win, '', 0, 0, 10, 16);
+  words.setAlignment(2);
+
+  // ---- The original
+  const chevron = plainButton(win, '', ORIGINAL, 12, gray);
+  chevron.setAlignment(0);
+  chevron.cell.setLineBreakMode(4);
+  const pencil = addIcon(win, 'pencil.pdf', '\u270E\uFE0E', EDIT, 0, 0, 24, 22, 'e', 'Edit the original text');
+  pencil.setBordered(false);
+  const under = addBox(win, 8, $.NSColor.labelColor.colorWithAlphaComponent(0.06));
+  const source = addText(win, '', 0, 0, w - 64, 40, false), sourceScroll = source.enclosingScrollView;
+  source.setFont($.NSFont.systemFontOfSize(13));
+  source.setAutoresizingMask(2);
+
+  // ---- The bottom
   addEscape(win);
-  const compare = withKey(addButton(win, 'Changes', CHANGES, w - 306, 30, 90, 30, ''), 'd', 'Show what changed');
-  compare.setButtonType(1);
-  withKey(addButton(win, 'Retry', RETRY, w - 208, 30, 90, 30, ''), 'r', 'Same style, different wording');
-  addButton(win, 'Copy', COPY, w - 110, 30, 90, 30, '\r').setToolTip($('Copy and close  (Return)'));
-
+  const line2 = $.NSBox.alloc.initWithFrame($.NSMakeRect(0, 0, 10, 1));
+  line2.setBoxType(2);
+  win.contentView.addSubview(line2);
+  const previous = addIcon(win, 'chevron.left', '\u25C0\uFE0E', PREVIOUS, 0, 0, 24, 24, '[', 'Earlier version');
+  const next = addIcon(win, 'chevron.right', '\u25B6\uFE0E', NEXT, 0, 0, 24, 24, ']', 'Later version');
+  const count = plainButton(win, '', 0, 12, gray);
+  count.setEnabled(false);
+  [previous, next].forEach(function (b) { b.setBordered(false); });
+  [previous, next, count].forEach(function (b) { b.setHidden(versions.length < 2); });
+  function withImage(button, symbol) {
+    try {
+      const image = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(symbol), $(''));
+      if (image.isNil()) return;
+      button.setImage(image);
+      button.setImagePosition(2);                // left of the title
+    } catch (e) { /* before macOS 11 */ }
+  }
+  const retry = withKey(addButton(win, 'Retry', RETRY, 0, 0, 90, 30, ''), 'r', 'Same style, different wording');
+  withImage(retry, 'arrow.clockwise');
+  const copy = addButton(win, 'Copy text', COPY, 0, 0, 110, 30, '\r');
+  copy.setToolTip($('Copy and close  (Return, or \u2318Return while you change the text)'));
+  withImage(copy, 'doc.on.doc');
+  const quick = addButton(win, '', COPY, 0, 0, 1, 1, '\r');       // while typing, Return makes a new line
+  quick.setKeyEquivalentModifierMask(1 << 20);
+  quick.setTransparent(true);
+  const toggle = addButton(win, '', TOGGLE, 0, 0, 1, 1, 'd');
+  toggle.setKeyEquivalentModifierMask(1 << 20);
+  toggle.setTransparent(true);
   const about = readFile(env('WORDUP_APP') + '/shared/note.txt').split('\n');
-  const note = addButton(win, about[0], NOTE, 20, 8, w - 40, 16, '');
-  note.setBordered(false);
-  note.setFont($.NSFont.systemFontOfSize(10));
+  const note = plainButton(win, about[0], NOTE, 10, gray);
   note.setToolTip($('Learn more'));
-  try { note.setContentTintColor($.NSColor.secondaryLabelColor); } catch (e) { /* before macOS 10.14 */ }
   actions[NOTE] = function () { $.NSWorkspace.sharedWorkspace.openURL($.NSURL.URLWithString($(about[1]))); };
 
-  let previous, next, count;
-  if (versions.length > 1) {
-    previous = addIcon(win, 'chevron.left', '\u25C0\uFE0E', PREVIOUS, 20, 30, 40, 30, '[', 'Earlier version');
-    // A plain button, because buttons center their text on every Mac.
-    count = addButton(win, '', 0, 62, 33, 64, 24, '');
-    count.setBordered(false);
-    count.setEnabled(false);
-    count.setFont($.NSFont.systemFontOfSize(11));
-    next = addIcon(win, 'chevron.right', '\u25B6\uFE0E', NEXT, 128, 30, 40, 30, ']', 'Later version');
+  // ---- Where everything goes, from the top down. Also runs while the window is being resized.
+  function layout() {
+    const f = win.contentView.frame.size, inside = f.width - 40;
+    w = f.width;
+    const th = Math.max(30, f.height - bar - fixed());
+    let y = bar;
+    function put(v, x, dy, width, height) { v.setFrame($.NSMakeRect(x, f.height - y - dy - height, width, height)); }
+    put(menu, 14, 0, 230, 24);
+    const lw = Math.min(170, 34 + tongue.length * 7.5);
+    put(language, w - 50 - lw, 0, lw, 24);
+    put(gear, w - 44, 0, 24, 24);
+    y += 30;
+    put(line, 20, 0, inside, 1);
+    y += 9;
+    put(heading, 18, 0, 200, 16);
+    put(hint, w - 120, 0, 102, 16);
+    y += 21;
+    const places = rows(w);
+    places.forEach(function (p, i) {
+      put(pills[i], p.x, p.row * 32, widths[i], 26);
+      put(buttons[i], p.x, p.row * 32, widths[i], 26);
+    });
+    y += (places[places.length - 1].row + 1) * 32 + 4;
+    put(card, 20, 0, inside, th + 66);
+    put(suggested, 30, 10, 200, 18);
+    put(segments, w - 172, 7, 140, 24);
+    put(scroll, 27, 36, inside - 14, th);
+    put(changed, 30, th + 42, 200, 16);
+    put(words, w - 230, th + 42, 200, 16);
+    y += th + 66 + 8;
+    put(chevron, 20, 0, inside - 34, 22);
+    put(pencil, w - 44, 0, 24, 22);
+    y += 26;
+    const oh = originalHeight();
+    [under, sourceScroll].forEach(function (v) { v.setHidden(!open); });
+    if (open) {
+      put(under, 20, 0, inside, oh);
+      put(sourceScroll, 27, 7, inside - 14, oh - 14);
+      y += oh + 8;
+    }
+    put(line2, 20, 2, inside, 1);
+    y += 11;
+    put(previous, 16, 3, 24, 24);
+    put(count, 40, 3, 50, 24);
+    put(next, 90, 3, 24, 24);
+    put(retry, w - 226, 0, 92, 30);
+    put(copy, w - 130, 0, 114, 30);
+    y += 38;
+    put(note, 20, 0, inside, 16);
+  }
+  function fit() {
+    // The higher of clean and marked, so that switching between them doesn't move anything.
+    const v = current(), pieces = changes(v.original.trim(), v.text.trim());
+    const longest = pieces ? pieces.map(function (p) { return p[1]; }).join('') : v.text.trim();
+    const height = bar + fixed() + (wanted || Math.max(44, textHeight(longest, w - 64))), f = win.frame;
+    win.setFrameDisplay($.NSMakeRect(f.origin.x, f.origin.y + f.size.height - height, w, height), true);
+    layout();
   }
 
-  const remembered = env('WORDUP_DIR') + '/changes.txt';
-  let marked = readFile(remembered) === 'on', height = th;
-  function grow(to) {
-    const f = win.frame;
-    win.setFrameDisplay($.NSMakeRect(f.origin.x, f.origin.y - (to - height), f.size.width, f.size.height + to - height), true);
-    height = to;
+  // ---- What it shows. Clean is the usual view. After Grammar, the changes are what you want to see.
+  let marked = false, pieces = null;
+  function memory(style) { return dir + (style === 'grammar' ? '/changes-grammar.txt' : '/changes.txt'); }
+  function wantsMarks(style) {
+    const kept = readFile(memory(style));
+    return kept ? kept === 'on' : style === 'grammar';
+  }
+  function countWords(text) { return (text.match(new RegExp(UNIT, 'g')) || []).filter(function (u) { return !new RegExp('^[\\s' + PUNCTUATION + ']+$').test(u); }).length; }
+  function showCounts(text) {
+    const n = countWords(text), c = !pieces ? 0 : pieces.filter(function (p, i) {
+      return p[0] !== ' ' && !(p[0] === '+' && i > 0 && pieces[i - 1][0] === '-');      // a word for another is one change
+    }).length;
+    changed.setStringValue($(!pieces ? 'Too different to compare' : c === 0 ? 'No changes' : c === 1 ? '1 change' : c + ' changes'));
+    words.setStringValue($(n === 1 ? '1 word' : n + ' words'));
+  }
+  // What the person typed belongs to this version, with the spaces around it.
+  function keep() {
+    const v = current(), typed = view.string.js;
+    if (marked || !typed.trim() || typed === v.text.trim()) return;
+    v.text = /^\s*/.exec(v.text)[0] + typed.trim() + /\s*$/.exec(v.text)[0];
+    v.typed = true;
   }
   function draw() {
-    // Spaces and line breaks around the text are copied, but not shown.
-    const v = versions[at - 1], text = v.text.trim(), pieces = changes(v.original.trim(), text);
-    all.forEach(function (s, i) { buttons[i].setState(s.id === v.style ? 1 : 0); });
-    compare.setEnabled(pieces !== null);
-    compare.setState(marked && pieces ? 1 : 0);
-    compare.setToolTip($(pieces ? 'Show what changed  (\u2318D)' : 'Too different to compare'));
-    const shown = marked && pieces ? pieces : [[' ', text]];
-    grow(Math.max(th, textHeight(shown.map(function (p) { return p[1]; }).join(''))));
-    drawText(view, shown);
-    old.setStringValue($('Original: ' + v.original.trim().replace(/\s+/g, ' ').slice(0, 300)));
-    old.setToolTip($(v.original.slice(0, 2000)));
-    if (count) {
-      count.setTitle($(at + ' of ' + versions.length));
-      previous.setEnabled(at > 1);
-      next.setEnabled(at < versions.length);
-    }
+    const v = current(), text = v.text.trim();
+    pieces = changes(v.original.trim(), text);
+    marked = marked && pieces !== null;
+    drawText(view, marked ? pieces : [[' ', text]]);
+    view.setEditable(!marked);
+    segments.setSelectedSegment(marked ? 1 : 0);
+    segments.setEnabledForSegment(pieces !== null, 1);
+    showCounts(text);
+    all.forEach(function (s, i) {
+      const on = s.id === v.style;
+      pills[i].setFillColor(on ? $.NSColor.controlAccentColor.colorWithAlphaComponent(0.18) : $.NSColor.labelColor.colorWithAlphaComponent(0.07));
+      buttons[i].setFont(on ? $.NSFont.boldSystemFontOfSize(12) : $.NSFont.systemFontOfSize(12));
+      tint(buttons[i], on ? $.NSColor.controlAccentColor : $.NSColor.labelColor);
+    });
+    const short = v.original.trim().replace(/\s+/g, ' ');
+    chevron.setTitle($((open ? '\u25BE  Original text' : '\u25B8  Original:  ' + short.slice(0, 300))));
+    source.setString($(v.original.trim()));
+    source.setTextColor($.NSColor.labelColor);
+    count.setTitle($(at + ' / ' + versions.length));
+    previous.setEnabled(at > 1);
+    next.setEnabled(at < versions.length);
   }
-  actions[PREVIOUS] = function () { if (at > 1) { at -= 1; draw(); } };
-  actions[NEXT] = function () { if (at < versions.length) { at += 1; draw(); } };
-  actions[CHANGES] = function () {
-    marked = !marked;
-    try { writeFile(remembered, marked ? 'on' : ''); } catch (e) { /* only this window, then */ }
+  function go(step) {
+    if (at + step < 1 || at + step > versions.length) return;
+    keep();
+    at += step;
+    marked = wantsMarks(current().style);
     draw();
+    fit();
+  }
+  function mark(on) {
+    keep();
+    marked = on;
+    try { writeFile(memory(current().style), on ? 'on' : 'off'); } catch (e) { /* only this window, then */ }
+    draw();
+  }
+  actions[PREVIOUS] = function () { go(-1); };
+  actions[NEXT] = function () { go(1); };
+  actions[VIEW] = function () { mark(Number(segments.selectedSegment) === 1); };
+  actions[TOGGLE] = function () { if (pieces) mark(!marked); };
+  actions[ORIGINAL] = function () {
+    keep();
+    open = !open;
+    try { writeFile(dir + '/original.txt', open ? 'open' : ''); } catch (e) { /* only this window, then */ }
+    draw();
+    fit();
   };
+  // Another AI or language is kept for next time, and rewrites the text right away.
+  actions[PICK] = function () {
+    const picked = here && connected[Number(menu.indexOfSelectedItem)];
+    if (!picked || picked[0] === ai) return;
+    writeFile(dir + '/provider.txt', picked[0]);
+    app.stopModalWithCode(RETRY);
+  };
+  actions[PICK_LANGUAGE] = function () {
+    const picked = tongues[Number(language.indexOfSelectedItem)];
+    if (picked === tongue) return;
+    writeFile(dir + '/language.txt', picked === SAME ? '' : picked);
+    // Grammar never translates.
+    app.stopModalWithCode(current().style === 'grammar' && picked !== SAME ? STYLES[0].tag : RETRY);
+  };
+  delegate.resize = layout;
+  delegate.resized = function () {
+    wanted = Math.max(40, Math.round(win.contentView.frame.size.height - bar - fixed()));
+    try { writeFile(dir + '/size.txt', Math.round(w) + ' ' + wanted); } catch (e) { /* only this window, then */ }
+  };
+  delegate.text = function () {
+    const v = current(), typed = view.string.js.trim();
+    pieces = changes(v.original.trim(), typed);
+    segments.setEnabledForSegment(pieces !== null, 1);
+    showCounts(typed);
+  };
+  marked = wantsMarks(current().style);
   draw();
+  fit();
+  place(win);                                    // now that its size is known
+  win.setDelegate(handler);
 
-  const code = show(win), style = all.find(function (s) { return s.tag === code; });
+  const code = show(win, true), style = all.find(function (s) { return s.tag === code; });
+  delegate = {};
+  keep();
+  versions.forEach(function (v, i) { if (v.typed) writeExactly(env('WORDUP_TMP') + '/text-' + (i + 1), v.text); });
   return (style ? style.id : { 2: 'Retry', 3: 'Copy', 4: 'Settings', 8: 'Edit' }[code] || 'Close') + ' ' + at;
 }
 

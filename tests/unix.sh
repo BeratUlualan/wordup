@@ -41,6 +41,7 @@ ui() {
   { printf '%s' "$1"; shift; printf ' [%s]' "$@"; echo; } >> "$T/log"
   answer="$(head -n 1 "$T/plan")"
   sed 1d "$T/plan" > "$T/plan2"; mv "$T/plan2" "$T/plan"
+  case "$answer" in "Typed "*) printf '  typed over\n' > "$WORDUP_TMP/text-1"; answer="${answer#Typed }" ;; esac
   case "$answer" in Edited*) echo "${answer#Edited }" > "$1"; echo Saved ;; *) echo "$answer" ;; esac
 }
 PLATFORM
@@ -113,6 +114,9 @@ printf '  my text\n\n' > "$T/selection"
 popup selection "Copy 1"
 is "keeps spaces and line breaks around the text" "$(cat "$T/clipboard"; echo x)" "$(printf '  v1 of   my text\n\nx')"
 printf 'my text' > "$T/selection"
+popup selection "$(printf 'Typed Retry 1\nCopy 1')"
+is "keeps what you type into a version" "$(cat "$T/clipboard"; echo x)" "$(printf '  typed over\nx')"
+is "tells the popup which AIs are connected" "$(grep -c '^codex|ChatGPT|1$' "$WORDUP_DIR/connected.txt")" 1
 mkdir -p "$WORDUP_DIR/styles"
 printf 'my-1\tPirate\n' > "$WORDUP_DIR/styles.tsv"
 echo "Write like a pirate." > "$WORDUP_DIR/styles/my-1.txt"

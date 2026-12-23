@@ -11,24 +11,36 @@ namespace WordUp
     /// <summary>The popup: shows a rewrite and offers styles, retries and earlier versions.</summary>
     class PopupForm : Form
     {
-        const int TextWidth = 500;
+        const int Least = 560;             // the narrowest it gets
         readonly ToolTip tips = new ToolTip();
         readonly List<Version> versions = new List<Version>();
         readonly Dictionary<string, Button> styles = new Dictionary<string, Button>();
-        readonly Label name = Ui.Small(""), original = Ui.Small(""), count = Ui.Small("");
+        readonly Label count = Ui.Small(""), changed = Ui.Small(""), words = Ui.Small("");
+        readonly ComboBox menu = Ui.Menu(200), language = Ui.Menu(150);
         readonly RichTextBox text = new RichTextBox
         {
-            ReadOnly = true, BorderStyle = BorderStyle.None, Width = TextWidth, BackColor = SystemColors.Window,
-            DetectUrls = false, TabStop = false, ScrollBars = RichTextBoxScrollBars.None
+            BorderStyle = BorderStyle.None, BackColor = SystemColors.Window, Margin = new Padding(8, 2, 8, 2),
+            DetectUrls = false, TabStop = false, ScrollBars = RichTextBoxScrollBars.Vertical, Dock = DockStyle.Fill
         };
-        readonly Button pencil, previous, next, compare, retry, copy, signIn, cancel;
+        readonly TextBox source = new TextBox
+        {
+            Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = SystemColors.Control, Dock = DockStyle.Top,
+            TabStop = false, ScrollBars = ScrollBars.Vertical, Margin = new Padding(3, 3, 3, 8)
+        };
+        readonly Button pencil, previous, next, clean, marks, original, retry, copy, signIn, cancel;
         readonly Control navigation;
-        readonly TableLayoutPanel styleRows = Ui.Table(1);
+        readonly FlowLayoutPanel styleRows = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, Margin = Padding.Empty };
+        readonly TableLayoutPanel table = Ui.Table(1), card = Ui.Table(1);
+        readonly Control origin;
+        List<Provider> connected = new List<Provider>();
+        List<Change> changes;
         List<Style> all;
         Font crossed;
-        bool marked = Settings.Get("changes.txt") == "on";
+        Size moving;                      // the size when the person started to move or resize it
+        bool marked, drawing, fitting, open = Settings.Get("original.txt") == "open";
+        Size sized;                       // what the person made it, or empty
         CancellationTokenSource work;
-        string input, style;
+        string input, style, problem;     // problem: what is on screen instead of a rewrite
         bool failed;
         int at;                           // the version on screen, from 0
 
@@ -42,19 +54,28 @@ namespace WordUp
         PopupForm()
         {
             Ui.Setup(this, "WordUp");
+            AutoSize = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MinimumSize = new Size(Least, 380);
             TopMost = true;
             text.Font = new Font(Font.FontFamily, Font.Size * 1.2f);
             crossed = new Font(text.Font, FontStyle.Strikeout);
-            original.AutoSize = false;
-            original.AutoEllipsis = true;
-            original.Size = new Size(TextWidth - 40, Font.Height + 4);
+            text.TextChanged += (s, e) => Typed();
 
             pencil = Ui.Drawing("pencil-symbolic.svg", Edit, tips, "Edit the original text  (Ctrl+E)");
             previous = Ui.Icon("\uE76B", "<", () => Move(-1), tips, "Earlier version  (Ctrl+[)");
             next = Ui.Icon("\uE76C", ">", () => Move(1), tips, "Later version  (Ctrl+])");
-            compare = Ui.Button("Changes", Mark, tips);
-            retry = Ui.Button("Retry", Retry, tips, "Same style, different wording  (Ctrl+R)");
-            copy = Ui.Button("Copy", Copy, tips, "Copy and close  (Enter)");
+            clean = Ui.Pill("Clean", () => Mark(false), tips, "The new text. You can change it here");
+            marks = Ui.Pill("Changes", () => Mark(true), tips, "Show what changed  (Ctrl+D)");
+            original = Ui.Pill("", Unfold, tips, "Show the original text");
+            original.TextAlign = ContentAlignment.MiddleLeft;
+            original.AutoEllipsis = true;
+            original.AutoSize = false;
+            original.Dock = DockStyle.Fill;
+            original.Height = 28;
+            original.BackColor = SystemColors.Window;
+            retry = Ui.Button("Retry", Again, tips, "Same style, different wording  (Ctrl+R)");
+            copy = Ui.Button("Copy text", Copy, tips, "Copy and close  (Enter, or Ctrl+Enter while you change the text)");
             Ui.Highlight(copy, true);
             signIn = Ui.Button("Sign in", () => Connect.Open());
             cancel = Ui.Button("Cancel", CancelWork);
@@ -62,42 +83,99 @@ namespace WordUp
 
             ShowStyles();
             navigation = Ui.Row(previous, count, next);
+            count.Margin = new Padding(3, 8, 3, 0);
+            ShowMenus();
+            menu.SelectionChangeCommitted += (s, e) => PickProvider();
+            language.SelectionChangeCommitted += (s, e) => PickLanguage();
+            tips.SetToolTip(menu, "The AI. Another one rewrites your text again");
+            tips.SetToolTip(language, "Write in this language");
 
-            TableLayoutPanel t = Ui.Table(1);
-            t.Controls.Add(Ui.Sides(name, gear));
-            t.Controls.Add(Ui.Sides(original, pencil));
-            t.Controls.Add(text);
-            t.Controls.Add(styleRows);
-            t.Controls.Add(Ui.Sides(navigation, Ui.Row(signIn, compare, retry, copy, cancel)));
-            t.Controls.Add(Ui.Link(Shared.Note[0], Shared.Note[1]));
-            Controls.Add(t);
+            // From the top down. The row with the text takes the room that is left.
+            card.BackColor = SystemColors.Window;
+            card.Padding = new Padding(4);
+            card.Margin = new Padding(3, 6, 3, 6);
+            card.AutoSize = false;
+            card.Paint += (s, e) => ControlPaint.DrawBorder(e.Graphics, card.ClientRectangle, SystemColors.ControlLight, ButtonBorderStyle.Solid);
+            Label title = Ui.Small("Suggested rewrite");
+            title.ForeColor = SystemColors.WindowText;
+            title.Font = new Font(Font, FontStyle.Bold);
+            Ui.AddRow(card, Ui.Sides(title, Ui.Row(clean, marks)));
+            Ui.AddRow(card, text, true);
+            Ui.AddRow(card, Ui.Sides(changed, words));
+            Ui.AddRow(table, Ui.Sides(menu, Ui.Row(language, gear)));
+            Ui.AddRow(table, Ui.Sides(Ui.Small("Writing style"), Ui.Small("Ctrl 1\u2013" + Math.Min(9, all.Count))));
+            Ui.AddRow(table, styleRows);
+            Ui.AddRow(table, card, true);
+            card.Dock = DockStyle.Fill;
+            origin = Ui.Sides(original, pencil);
+            original.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            Ui.AddRow(table, origin);
+            Ui.AddRow(table, source);
+            Ui.AddRow(table, Ui.Sides(navigation, Ui.Row(signIn, retry, copy, cancel)));
+            Ui.AddRow(table, Ui.Link(Shared.Note[0], Shared.Note[1]));
+            table.AutoSize = false;
+            Controls.Add(table);
+
+            string[] size = Settings.Get("size.txt").Split(' ');
+            int wide, high;
+            if (size.Length == 2 && int.TryParse(size[0], out wide) && int.TryParse(size[1], out high)) sized = new Size(wide, high);
+            ClientSize = sized.IsEmpty ? new Size(620, 400) : sized;
+            ResizeEnd += (s, e) =>
+            {
+                if (ClientSize == sized || fitting) return;
+                if (moving != ClientSize) Settings.Set("size.txt", ClientSize.Width + " " + ClientSize.Height);
+                if (moving != ClientSize) sized = ClientSize;
+            };
+            ResizeBegin += (s, e) => moving = ClientSize;
             FormClosed += (s, e) => CancelWork();
         }
 
-        // One row for the styles that come with WordUp, then four of your own in each row.
+        // Your own styles follow the others and continue on the next line.
         void ShowStyles()
         {
             all = Settings.Styles;
             styles.Clear();
             while (styleRows.Controls.Count > 0) styleRows.Controls[0].Dispose();
-            FlowLayoutPanel row = null;
             for (int i = 0; i < all.Count; i++)
             {
                 Style s = all[i];
-                int own = i - Shared.Styles.Count;
-                if (i == 0 || (own >= 0 && own % 4 == 0)) styleRows.Controls.Add(row = Ui.Row());
-                Button b = Ui.Button(s.Name, () => Use(s.Id), tips, s.Tip + (i < 9 ? "  (Ctrl+" + (i + 1) + ")" : ""));
-                b.UseMnemonic = false;
-                b.MinimumSize = new Size(72, 28);
-                if (own >= 0)
-                {
-                    b.AutoSize = false;
-                    b.AutoEllipsis = true;
-                    b.Size = new Size(TextWidth / 4 - 6, 28);
-                }
+                Button b = Ui.Pill(s.Name, () => Use(s.Id), tips, s.Tip + (i < 9 ? "  (Ctrl+" + (i + 1) + ")" : ""));
                 styles[s.Id] = b;
-                row.Controls.Add(b);
+                styleRows.Controls.Add(b);
             }
+        }
+
+        // ---- The AI and the language. Another choice is kept for next time, and rewrites the text right away.
+
+        void ShowMenus()
+        {
+            connected = Shared.Providers.Where(p => p.Id == Settings.Provider.Id ||
+                (Tools.Installed(p) && (p.Id != "custom" || Settings.Get("custom.txt") != ""))).ToList();
+            menu.Items.Clear();
+            menu.Items.AddRange(connected.Select(p => (object)p.Name).ToArray());
+            menu.SelectedIndex = connected.FindIndex(p => p.Id == Settings.Provider.Id);
+            string now = Settings.Language == "" ? Shared.Languages[0] : Settings.Language;
+            language.Items.Clear();
+            language.Items.AddRange(Shared.Languages);
+            if (!Shared.Languages.Contains(now)) language.Items.Add(now);
+            language.SelectedItem = now;
+        }
+
+        void PickProvider()
+        {
+            string id = connected[menu.SelectedIndex].Id;
+            if (Busy || id == Settings.Provider.Id) { ShowMenus(); return; }
+            Settings.Set("provider.txt", id);
+            Again();
+        }
+
+        void PickLanguage()
+        {
+            string picked = (string)language.SelectedItem, now = picked == Shared.Languages[0] ? "" : picked;
+            if (Busy || now == Settings.Language) { ShowMenus(); return; }
+            Settings.Set("language.txt", now);
+            // Grammar never translates.
+            if (!failed && versions.Count > 0 && Current.Style == "grammar" && now != "") Use("normal"); else Again();
         }
 
         bool Busy { get { return work != null; } }
@@ -132,10 +210,12 @@ namespace WordUp
             {
                 versions.Add(new Version { Style = how, Original = from, Text = answer });
                 at = versions.Count - 1;
+                marked = WantsMarks();
             }
             Draw(error);
             if (!failed) copy.Focus();
         }
+
 
         void CancelWork()
         {
@@ -151,12 +231,13 @@ namespace WordUp
         void Use(string id)
         {
             if (Busy || versions.Count == 0) return;
+            Keep();
             input = Current.Original;
             style = id;
             Start();
         }
 
-        void Retry()
+        void Again()
         {
             if (Busy) return;
             if (failed) Start(); else Use(Current.Style);
@@ -165,6 +246,7 @@ namespace WordUp
         void Copy()
         {
             if (Busy || versions.Count == 0) return;
+            Keep();
             Clip.Write(Current.Text);
             Close();
         }
@@ -172,6 +254,7 @@ namespace WordUp
         void Edit()
         {
             if (Busy || versions.Count == 0) return;
+            Keep();
             using (var form = new EditForm(Current.Original))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
@@ -184,28 +267,74 @@ namespace WordUp
         void OpenSettings()
         {
             if (Busy) return;
+            if (!failed) Keep();
             using (var form = new SettingsForm())
             {
                 bool saved = form.ShowDialog(this) == DialogResult.OK;
                 ShowStyles();
+                ShowMenus();
                 if (!styles.ContainsKey(style)) style = "normal";     // it was removed
-                if (saved && failed) Start(); else Draw(failed ? text.Text : null);
+                if (saved && failed) Start(); else Draw(failed ? problem : null);
             }
         }
 
-        void Mark()
+        // Clean is the usual view. After Grammar, the changes are what you want to see.
+        string Memory { get { return Current.Style == "grammar" ? "changes-grammar.txt" : "changes.txt"; } }
+        bool WantsMarks()
         {
-            if (Busy || failed || versions.Count == 0 || !compare.Enabled) return;
-            marked = !marked;
-            Settings.Set("changes.txt", marked ? "on" : "");
+            string kept = Settings.Get(Memory);
+            return kept == "" ? Current.Style == "grammar" : kept == "on";
+        }
+
+        void Mark(bool on)
+        {
+            if (Busy || failed || versions.Count == 0 || (on && changes == null)) return;
+            Keep();
+            marked = on;
+            Settings.Set(Memory, on ? "on" : "off");
             Draw(null);
+        }
+
+        void Unfold()
+        {
+            if (!failed && !Busy) Keep();
+            open = !open;
+            Settings.Set("original.txt", open ? "open" : "");
+            Draw(Busy ? "Rewriting..." : failed ? problem : null);
+        }
+
+        // What the person typed belongs to this version, with the spaces around it.
+        void Keep()
+        {
+            if (versions.Count == 0 || text.ReadOnly || failed || text.Text.Trim() == "") return;
+            string typed = text.Text.Replace("\r", "").Trim();
+            if (typed != Current.Text.Replace("\r", "").Trim()) Current.Text = Rewriter.WithEdgesOf(Current.Text, typed);
+        }
+
+        void Typed()
+        {
+            if (drawing || text.ReadOnly || versions.Count == 0) return;
+            changes = Changes.Between(Current.Original.Replace("\r", "").Trim(), text.Text.Replace("\r", "").Trim());
+            marks.Enabled = changes != null;
+            ShowCounts(text.Text);
+        }
+
+        void ShowCounts(string shown)
+        {
+            int n = Changes.Words(shown);
+            // A word for another is one change.
+            int c = changes == null ? 0 : changes.Where((p, i) => p.Kind != ' ' && !(p.Kind == '+' && i > 0 && changes[i - 1].Kind == '-')).Count();
+            changed.Text = changes == null ? "Too different to compare" : c == 0 ? "No changes" : c == 1 ? "1 change" : c + " changes";
+            words.Text = n == 1 ? "1 word" : n + " words";
         }
 
         new void Move(int step)
         {
             if (Busy || versions.Count == 0) return;
+            Keep();
             at = Math.Max(0, Math.Min(versions.Count - 1, at + step));
             failed = false;
+            marked = WantsMarks();
             Draw(null);
         }
 
@@ -213,35 +342,61 @@ namespace WordUp
 
         void Draw(string message)
         {
+            drawing = true;
+            problem = message;
             bool result = message == null && versions.Count > 0;
-            string model = Settings.Model(Settings.Provider.Id), language = Settings.Language;
-            name.Text = Settings.Provider.Name + (model == "" ? "" : " (" + model + ")") + (language == "" ? "" : "  -  " + language);
-            string source = result ? Current.Original : input;
-            original.Text = "Original: " + Regex.Replace(source.Trim(), @"\s+", " ");
-            tips.SetToolTip(original, source.Length > 2000 ? source.Substring(0, 2000) : source);
-            List<Change> changes = result ? Changes.Between(Current.Original.Replace("\r", "").Trim(), Current.Text.Replace("\r", "").Trim()) : null;
-            bool mark = marked && changes != null;
-            ShowText(mark ? changes : new List<Change> { new Change { Kind = ' ', Text = (result ? Current.Text : message ?? "").Replace("\r", "").Trim() } });
+            string before = (result ? Current.Original : input).Replace("\r", "").Trim();
+            string shown = (result ? Current.Text : message ?? "").Replace("\r", "").Trim();
+            changes = result ? Changes.Between(before, shown) : null;
+            bool mark = result && marked && changes != null;
+            ShowText(mark ? changes : new List<Change> { new Change { Kind = ' ', Text = shown } });
+            text.ReadOnly = !result || mark;
+            text.BackColor = SystemColors.Window;     // reading alone would make it gray
+            Ui.Choose(clean, !mark);
+            Ui.Choose(marks, mark);
+            clean.Visible = marks.Visible = changed.Visible = words.Visible = result;
+            marks.Enabled = changes != null;
+            if (result) ShowCounts(shown);
+            original.Text = open ? "\u25BE  Original text" : "\u25B8  Original:  " + Regex.Replace(before, @"\s+", " ");
+            source.Text = before.Replace("\n", "\r\n");
+            source.Visible = open;
 
             foreach (var pair in styles)
             {
                 pair.Value.Enabled = !Busy;
-                Ui.Highlight(pair.Value, pair.Key == (result ? Current.Style : style));
+                Ui.Choose(pair.Value, pair.Key == (result ? Current.Style : style));
             }
-            count.Text = (at + 1) + " of " + versions.Count;
+            menu.Enabled = language.Enabled = !Busy;
+            count.Text = (at + 1) + " / " + versions.Count;
             navigation.Visible = !Busy && versions.Count > 1;
             previous.Enabled = at > 0;
             next.Enabled = at < versions.Count - 1;
-            styleRows.Visible = versions.Count > 0 || Busy;
-            compare.Visible = result;
-            compare.Enabled = changes != null;
-            Ui.Highlight(compare, mark);
-            tips.SetToolTip(compare, changes != null ? "Show what changed  (Ctrl+D)" : "Too different to compare");
             pencil.Visible = result;
             copy.Visible = result;
             retry.Visible = !Busy;
             signIn.Visible = failed && !Busy;
             cancel.Visible = Busy;
+            drawing = false;
+            Fit(shown);
+        }
+
+        // As high as the text needs, unless the person chose a size.
+        void Fit(string shown)
+        {
+            int wide = sized.IsEmpty ? 620 : sized.Width, inside = wide - Padding.Horizontal - 34;
+            const TextFormatFlags flags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix;
+            source.Height = Math.Min(110, TextRenderer.MeasureText(source.Text + " ", source.Font, new Size(inside, 0), flags).Height + 6);
+            if (!sized.IsEmpty) return;
+            // The higher of clean and marked, so that switching between them moves nothing.
+            string longest = changes == null ? shown : string.Concat(changes.Select(p => p.Text));
+            int high = Math.Max(48, Math.Min(360, TextRenderer.MeasureText(longest + " ", text.Font, new Size(inside, 0), flags).Height + 8));
+            int others = 0;
+            foreach (Control c in table.Controls)
+                if (c != card && (c != source || open)) others += c.GetPreferredSize(new Size(wide - Padding.Horizontal, 0)).Height + c.Margin.Vertical;
+            if (open) others += source.Height - source.GetPreferredSize(Size.Empty).Height;
+            fitting = true;
+            ClientSize = new Size(wide, others + high + 78 + Padding.Vertical);
+            fitting = false;
         }
 
         // The text, with what was added in green and what was removed crossed out.
@@ -253,7 +408,9 @@ namespace WordUp
             int from = 0;
             foreach (Change p in pieces)
             {
-                text.Select(from, p.Text.Length);
+                // The spaces around a changed word stay unmarked.
+                string word = p.Text.Trim();
+                text.Select(from + p.Text.IndexOf(word, StringComparison.Ordinal), word.Length);
                 from += p.Text.Length;
                 if (p.Kind == '+')
                 {
@@ -266,9 +423,6 @@ namespace WordUp
                     text.SelectionFont = crossed;
                 }
             }
-            Size size = TextRenderer.MeasureText(shown + " ", text.Font, new Size(TextWidth - 12, 0), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix);
-            text.ScrollBars = size.Height > 354 ? RichTextBoxScrollBars.Vertical : RichTextBoxScrollBars.None;
-            text.Height = Math.Min(360, size.Height + 6);
             text.Select(0, 0);
         }
 
@@ -277,10 +431,14 @@ namespace WordUp
             switch (key)
             {
                 case Keys.Escape: Close(); return true;
-                case Keys.Enter: if (failed) Retry(); else Copy(); return true;
-                case Keys.Control | Keys.R: Retry(); return true;
+                case Keys.Enter: // While the person writes in the text, Enter makes a new line.
+                    if (!failed && text.Focused && !text.ReadOnly) break;
+                    if (failed) Again(); else Copy();
+                    return true;
+                case Keys.Control | Keys.Enter: Copy(); return true;
+                case Keys.Control | Keys.R: Again(); return true;
                 case Keys.Control | Keys.E: Edit(); return true;
-                case Keys.Control | Keys.D: Mark(); return true;
+                case Keys.Control | Keys.D: Mark(!marked); return true;
                 case Keys.Control | Keys.Oemcomma: OpenSettings(); return true;
                 case Keys.Control | Keys.OemOpenBrackets: Move(-1); return true;
                 case Keys.Control | Keys.OemCloseBrackets: Move(1); return true;

@@ -53,13 +53,15 @@ prints two commands to add in your keyboard settings.
 
 | Button | What it does |
 |---|---|
+| AI and language, at the top | Switches to another AI or language, rewrites the text with it and remembers it |
 | Normal, Shorter, Formal, Friendlier, Grammar, AI prompt | Rewrites your original text in that style. The highlighted one is on screen |
-| Your own styles | The same, with your instructions. They are below the other styles |
+| Your own styles | The same, with your instructions. They come after the other styles |
+| Original | Unfolds your original text |
 | Pencil | Changes your original text, then rewrites it |
-| Changes | Marks what is new and what was removed. It stays on until you press it again. **Copy** always copies the clean text |
+| Clean, Changes | **Clean** is the new text, and you can type in it. **Changes** marks what is new and what was removed. Grammar starts with Changes, the other styles with Clean, until you choose otherwise |
 | Retry | Gives a different version in the same style |
 | Arrows | Move through all versions |
-| Copy | Copies the version on screen and closes the popup |
+| Copy text | Copies the clean text, with anything you typed, and closes the popup |
 | Gear | Opens the settings |
 
 <img src="docs/edit.png" width="520" alt="Editing the original text">
@@ -67,6 +69,8 @@ prints two commands to add in your keyboard settings.
 <img src="docs/changes.png" width="520" alt="The changes, marked">
 
 Point at a button to see its keyboard shortcut. Esc closes the popup without copying.
+Return copies. While you type in the text, use Cmd + Return, or Ctrl + Enter on Windows and Linux.
+Drag an edge to make the popup larger. It keeps that size.
 
 ### AI can make mistakes
 

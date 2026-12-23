@@ -1,6 +1,7 @@
 """WordUp's windows on Linux. Takes the same arguments and prints the same answers as
 macos/window.js. docs/ARCHITECTURE.md describes them."""
 import os
+import re
 import sys
 
 import gi
@@ -9,7 +10,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from changes import changes  # noqa: E402
+from changes import PUNCTUATION, UNIT, changes  # noqa: E402
 
 SHARED = os.path.join(os.environ["WORDUP_APP"], "shared")
 
@@ -161,93 +162,277 @@ def error(name, text):
     return win.show_and_wait(retry)
 
 
+def count_words(text):
+    return sum(1 for word, _ in UNIT.findall(text) if not re.fullmatch("[%s]+" % PUNCTUATION, word))
+
+
 def result(name, at, versions):
-    win = Window("WordUp", 520)
-    state = {"at": at}
+    def path(*parts):
+        return os.path.join(OWN, *parts)
+
+    # The size that the person gave the window, else one that fits the text.
+    size = [int(n) for n in read(path("size.txt")).split() if n.isdigit()]
+    sized = len(size) == 2 and size[0] >= 520
+    win = Window("WordUp", size[0] if sized else 600)
+    win.set_resizable(True)
+    win.box.set_size_request(520, -1)
+    win.box.set_spacing(8)
+    versions = [list(v) for v in versions]
+    state = {"at": at, "marked": False, "pieces": None, "drawing": False, "asked": None,
+             "open": read(path("original.txt")) == "open"}
+
+    def current():
+        return versions[state["at"] - 1]
 
     def end(word):
+        keep()
+        for i, version in enumerate(versions):
+            if len(version) > 3:                 # the person changed it
+                write_exactly(os.path.join(os.environ["WORDUP_TMP"], "text-%d" % (i + 1)), version[2])
         win.finish("%s %d" % (word, state["at"]))
 
-    header(win, name, lambda: end("Settings"))
+    # The AI and the language. Another choice is kept for next time, and rewrites the text right away.
+    connected = [line.split("|") for line in read(path("connected.txt")).split("\n") if line.endswith("|1")]
+    connected = [p for p in connected if p[0] != "custom" or read(path("custom.txt"))]
+    ai = read(path("provider.txt"))
+    menu = Gtk.ComboBoxText()
+    if ai in [p[0] for p in connected]:
+        for ident, label, _ in connected:
+            menu.append(ident, label)
+    else:
+        menu.append(ai, name)
+    menu.set_active_id(ai)
+    menu.set_tooltip_text("The AI. Another one rewrites your text again")
+    tongue = read(path("language.txt")) or SAME
+    language = Gtk.ComboBoxText()
+    for item in LANGUAGES + ([] if tongue in LANGUAGES else [tongue]):
+        language.append(item, item)
+    language.set_active_id(tongue)
+    language.set_tooltip_text("Write in this language")
+
+    def pick_ai(_):
+        write(path("provider.txt"), menu.get_active_id())
+        end("Retry")
+
+    def pick_language(_):
+        picked = language.get_active_id()
+        write(path("language.txt"), "" if picked == SAME else picked)
+        # Grammar never translates.
+        end(STYLES[0][0] if current()[0] == "grammar" and picked != SAME else "Retry")
+
+    menu.connect("changed", pick_ai)
+    language.connect("changed", pick_language)
+    for combo in (menu, language):
+        combo.get_style_context().add_class("wordup-menu")
+    gear = win.button("", lambda: end("Settings"), "<Control>comma", "Settings", icon="emblem-system-symbolic", flat=True)
+    win.row(menu, right=[language, gear])
+    win.box.pack_start(Gtk.Separator(), False, False, 0)
+
+    # Styles. Your own follow the others and continue on the next line.
+    every = STYLES + [(ident, label, "Your own style: " + label) for ident, label in MINE]
+    win.row(small("Writing style"), right=[small("Ctrl 1\u2013%d" % min(9, len(every)))])
+    pills = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    buttons = {}
+    row, used = None, 0
+    for i, (ident, label, tip) in enumerate(every):
+        b = win.button(label, lambda ident=ident: end(ident), "<Control>%d" % (i + 1) if i < 9 else None, tip)
+        b.get_style_context().add_class("wordup-pill")
+        b.show_all()
+        wide = b.get_preferred_width()[1] + 6
+        if row is None or used + wide > 524:
+            row, used = Gtk.Box(spacing=6), 0
+            pills.pack_start(row, False, False, 0)
+        row.pack_start(b, False, False, 0)
+        used += wide
+        buttons[ident] = b
+    win.box.pack_start(pills, False, False, 0)
+
+    # The rewrite
+    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    card.get_style_context().add_class("wordup-card")
+    title = Gtk.Label(xalign=0)
+    title.set_markup("<b>Suggested rewrite</b>")
+    clean = Gtk.RadioButton.new_with_label(None, "Clean")
+    marks = Gtk.RadioButton.new_with_label_from_widget(clean, "Changes")
+    views = Gtk.Box()
+    views.get_style_context().add_class("linked")
+    for b in (clean, marks):
+        b.set_mode(False)                        # looks like a button
+        views.pack_start(b, False, False, 0)
+    top = Gtk.Box()
+    top.pack_start(title, True, True, 0)
+    top.pack_end(views, False, False, 0)
+    card.pack_start(top, False, False, 0)
+    scroll, view = text_area("", False)
+    view.set_cursor_visible(True)
+    card.pack_start(scroll, True, True, 0)
+    changed, words = small(""), small("")
+    bottom = Gtk.Box()
+    bottom.pack_start(changed, True, True, 0)
+    bottom.pack_end(words, False, False, 0)
+    card.pack_start(bottom, False, False, 0)
+    win.box.pack_start(card, True, True, 0)
+
+    # The original
     original = small("")
     original.set_ellipsize(Pango.EllipsizeMode.END)
     original.set_max_width_chars(40)
-    pencil = win.button("", lambda: end("Edit"), "<Control>e", "Edit the original text",
-                        icon="pencil-symbolic.svg", flat=True)
-    win.row(original, right=[pencil], stretch=original)
-    scroll, view = text_area("", False)
-    win.box.pack_start(scroll, True, True, 0)
+    disclose = Gtk.Button(relief=Gtk.ReliefStyle.NONE)
+    disclose.add(original)
+    pencil = win.button("", lambda: end("Edit"), "<Control>e", "Edit the original text", icon="pencil-symbolic.svg", flat=True)
+    win.row(disclose, right=[pencil], stretch=disclose)
+    source_scroll, source = text_area("", False, 122)
+    source_scroll.get_style_context().add_class("wordup-original")
+    source_scroll.set_no_show_all(True)
+    source.show()
+    win.box.pack_start(source_scroll, False, False, 0)
+    win.box.pack_start(Gtk.Separator(), False, False, 0)
 
-    buttons = {}
-    every = STYLES + [(ident, label, "Your own style: " + label) for ident, label in MINE]
-    rows = [every[:len(STYLES)]] + [every[i:i + 4] for i in range(len(STYLES), len(every), 4)]
-    for styles in rows:
-        row = Gtk.Box(spacing=6, homogeneous=styles is not rows[0])
-        for ident, label, tip in styles:
-            number = len(buttons) + 1
-            b = win.button(label, lambda ident=ident: end(ident), "<Control>%d" % number if number < 10 else None, tip)
-            row.pack_start(b, True, True, 0)
-            buttons[ident] = b
-        if styles is not rows[0]:
-            for b in row.get_children():
-                b.get_child().set_ellipsize(Pango.EllipsizeMode.END)
-            for _ in range(4 - len(styles)):
-                row.pack_start(Gtk.Label(), True, True, 0)
-        win.box.pack_start(row, False, False, 0)
-
-    previous = win.button("", lambda: move(-1), "<Control>bracketleft", "Earlier version", icon="go-previous-symbolic")
-    following = win.button("", lambda: move(1), "<Control>bracketright", "Later version", icon="go-next-symbolic")
+    # The bottom
+    previous = win.button("", lambda: go(-1), "<Control>bracketleft", "Earlier version", icon="go-previous-symbolic", flat=True)
+    following = win.button("", lambda: go(1), "<Control>bracketright", "Later version", icon="go-next-symbolic", flat=True)
     count = small("")
     retry = win.button("Retry", lambda: end("Retry"), "<Control>r", "Same style, different wording")
-    copy = win.button("Copy", lambda: end("Copy"), "Return", "Copy and close", default=True)
-    remembered = os.path.join(OWN, "changes.txt")
-    state["marked"] = read(remembered) == "on"
-    compare = win.button("Changes", lambda: mark(), "<Control>d", "Show what changed")
-    win.row(*([previous, count, following] if len(versions) > 1 else []), right=[compare, retry, copy])
+    copy = win.button("Copy text", lambda: end("Copy"), "<Control>Return", "Copy and close", default=True)
+    win.row(*([previous, count, following] if len(versions) > 1 else []), right=[retry, copy])
     about, link = read(os.path.join(SHARED, "note.txt")).split("\n")
     note = Gtk.Label()
     note.set_markup('<small><a href="%s">%s</a></small>' % (GLib.markup_escape_text(link), GLib.markup_escape_text(about)))
     note.get_style_context().add_class("wordup-note")
     note.set_can_focus(False)
     win.box.pack_start(note, False, False, 0)
-
     buffer = view.get_buffer()
     tags = {"+": buffer.create_tag(background_rgba=Gdk.RGBA(0.2, 0.78, 0.35, 0.3)),
             "-": buffer.create_tag(foreground="#d0342c", strikethrough=True)}
 
-    def mark():
-        state["marked"] = not state["marked"]
-        write(remembered, "on" if state["marked"] else "")
-        draw()
+    # Clean is the usual view. After Grammar, the changes are what you want to see.
+    def memory():
+        return path("changes-grammar.txt" if current()[0] == "grammar" else "changes.txt")
 
-    def move(step):
-        state["at"] = min(len(versions), max(1, state["at"] + step))
-        draw()
+    def wants_marks():
+        return (read(memory()) or ("on" if current()[0] == "grammar" else "off")) == "on"
+
+    def show_counts(text):
+        pieces = state["pieces"]
+        n = count_words(text)
+        # A word for another is one change.
+        c = sum(1 for i, (kind, _) in enumerate(pieces or []) if kind != " "
+                and not (kind == "+" and i > 0 and pieces[i - 1][0] == "-"))
+        changed.set_text("Too different to compare" if pieces is None else
+                         "No changes" if c == 0 else "1 change" if c == 1 else "%d changes" % c)
+        words.set_text("1 word" if n == 1 else "%d words" % n)
+
+    def keep():
+        """What the person typed belongs to this version, with the spaces around it."""
+        version, typed = current(), content(view)
+        if state["marked"] or not typed.strip() or typed == version[2].strip():
+            return
+        text = version[2]
+        version[2] = text[:len(text) - len(text.lstrip())] + typed.strip() + text[len(text.rstrip()):]
+        version[3:] = [True]
 
     def draw():
-        style, source, text = versions[state["at"] - 1]
-        original.set_text("Original: " + " ".join(source.split())[:300])
-        original.set_tooltip_text(source[:2000])
-        text = text.strip()               # spaces and line breaks around it are copied, but not shown
-        pieces = changes(source.strip(), text)
-        marked = state["marked"] and pieces is not None
+        state["drawing"] = True
+        style, before, text = current()[:3]
+        before, text = before.strip(), text.strip()          # spaces around the text are copied, but not shown
+        state["pieces"] = changes(before, text)
+        state["marked"] = marked = state["marked"] and state["pieces"] is not None
         buffer.set_text("")
-        for kind, piece in pieces if marked else [(" ", text)]:
-            buffer.insert_with_tags(buffer.get_end_iter(), piece, *([tags[kind]] if kind in tags else []))
-        compare.set_sensitive(pieces is not None)
-        if pieces is None:
-            compare.set_tooltip_text("Too different to compare")
-        context = compare.get_style_context()
-        (context.add_class if marked else context.remove_class)("suggested-action")
+        for kind, piece in state["pieces"] if marked else [(" ", text)]:
+            word = piece.strip()
+            space = piece[:len(piece) - len(piece.lstrip())]
+            if kind in tags:
+                buffer.insert(buffer.get_end_iter(), space)
+                buffer.insert_with_tags(buffer.get_end_iter(), word, tags[kind])
+                buffer.insert(buffer.get_end_iter(), piece[len(space) + len(word):])
+            else:
+                buffer.insert(buffer.get_end_iter(), piece)
+        view.set_editable(not marked)
+        (marks if marked else clean).set_active(True)
+        marks.set_sensitive(state["pieces"] is not None)
+        show_counts(text)
         for ident, b in buttons.items():
             context = b.get_style_context()
-            (context.add_class if ident == style else context.remove_class)("suggested-action")
-        count.set_text("%d of %d" % (state["at"], len(versions)))
+            (context.add_class if ident == style else context.remove_class)("wordup-on")
+        original.set_text("\u25BE  Original text" if state["open"] else "\u25B8  Original:  " + " ".join(before.split())[:300])
+        source.get_buffer().set_text(before)
+        source_scroll.set_visible(state["open"])
+        count.set_text("%d / %d" % (state["at"], len(versions)))
         previous.set_sensitive(state["at"] > 1)
         following.set_sensitive(state["at"] < len(versions))
+        state["drawing"] = False
 
+    def fit():
+        def now():
+            width = win.get_size()[0]
+            state["asked"] = (width, win.get_child().get_preferred_height_for_width(width)[1])
+            win.resize(*state["asked"])
+            state["shown"] = True
+        if not sized and state.get("size", state["asked"]) == state["asked"]:
+            GLib.timeout_add(30, now)            # once the text has found its lines
+
+    def go(step):
+        if 1 <= state["at"] + step <= len(versions):
+            keep()
+            state["at"] += step
+            state["marked"] = wants_marks()
+            draw()
+            fit()
+
+    def mark(on):
+        keep()
+        state["marked"] = on
+        write(memory(), "on" if on else "off")
+        draw()
+        fit()
+
+    def unfold(_):
+        keep()
+        state["open"] = not state["open"]
+        write(path("original.txt"), "open" if state["open"] else "")
+        draw()
+        fit()
+
+    def typed(_):
+        if not state["drawing"]:
+            state["pieces"] = changes(current()[1].strip(), content(view).strip())
+            marks.set_sensitive(state["pieces"] is not None)
+            show_counts(content(view))
+            fit()
+
+    def key(_, event):
+        # Return copies, except while the person is writing in the text.
+        control = event.state & Gdk.ModifierType.CONTROL_MASK
+        if control and event.keyval in (Gdk.KEY_d, Gdk.KEY_D):
+            if state["pieces"] is not None:
+                mark(not state["marked"])
+            return True
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not control and not (view.has_focus() and not state["marked"]):
+            end("Copy")
+            return True
+        return False
+
+    def moved(_, event):
+        state["size"] = (event.width, event.height)
+        return False
+
+    marks.connect("toggled", lambda b: None if state["drawing"] else mark(b.get_active()))
+    disclose.connect("clicked", unfold)
+    buffer.connect("changed", typed)
+    win.connect("key-press-event", key)
+    win.connect("configure-event", moved)
+    state["marked"] = wants_marks()
     draw()
-    return win.show_and_wait(copy)
+    if sized:
+        win.resize(*size)
+        state.update(asked=tuple(size), shown=True)
+    else:
+        fit()
+    answer = win.show_and_wait(copy)
+    # A size that wasn't asked for here comes from the person.
+    if state.get("shown") and state.get("size", state["asked"]) != state["asked"]:
+        write(path("size.txt"), "%d %d" % state["size"])
+    return answer
 
 
 def edit(path, text):
@@ -422,7 +607,12 @@ def main(args):
     GLib.set_prgname("wordup")
     css = Gtk.CssProvider()
     css.load_from_data(b".wordup-text, .wordup-text text { background: transparent; font-size: 1.15em; } "
-                       b".wordup-note link { color: alpha(@theme_fg_color, 0.55); }")
+                       b".wordup-note link { color: alpha(@theme_fg_color, 0.55); } "
+                       b".wordup-pill { padding: 2px 11px; border: none; border-radius: 7px; background: alpha(@theme_fg_color, 0.08); box-shadow: none; } "
+                       b".wordup-pill.wordup-on { background: alpha(@theme_selected_bg_color, 0.22); color: @theme_selected_bg_color; font-weight: bold; } "
+                       b".wordup-card { background: @theme_base_color; border: 1px solid alpha(@theme_fg_color, 0.15); border-radius: 10px; padding: 10px; } "
+                       b".wordup-original { background: alpha(@theme_fg_color, 0.06); border-radius: 8px; padding: 8px; } "
+                       b".wordup-menu button { border-color: transparent; background: none; box-shadow: none; padding: 2px 6px; }")
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 600)
     kind = args[0]
     if kind == "busy":

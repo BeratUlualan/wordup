@@ -23,7 +23,7 @@ tests/      tests for each platform, run by .github/workflows/test.yml
 An update puts the new version together in `app.new`, tries it, and only then replaces `app`. The version before it stays
 in `app.old`, for `rollback`. The settings are small text files with the same names everywhere:
 `provider.txt`, `models/<id>.txt`, `language.txt`, `first-style.txt`, `style.txt`, `custom.txt`,
-`changes.txt`, `styles.tsv` (your own styles) and `styles/my-<n>.txt` (their instructions).
+`changes.txt`, `changes-grammar.txt`, `original.txt`, `size.txt` (how the popup looks), `styles.tsv` (your own styles) and `styles/my-<n>.txt` (their instructions).
 
 ## Common changes
 
@@ -52,6 +52,7 @@ in `app.old`, for `rollback`. The settings are small text files with the same na
 | `busy <message>` | `Close` if cancelled. Otherwise it is ended from outside |
 | `error <AI name> <text>` | `Retry`, `Connect`, `Settings` or `Close` |
 | `result <AI name> <n> <style> <original> <text> ...` | a word and the version on screen, such as `Copy 2`. The word is `Copy`, `Retry`, `Edit`, `Settings`, `Close` or a style |
+| | If the person typed in version n, its new text is in `$WORDUP_TMP/text-<n>`. The AIs in its menu come from `connected.txt` |
 | `edit <file> <text>` | `Saved`, with the new text in the file, or `Close` |
 | `settings <folder> <id\|name\|installed> ...` | `Saved`, `Connect` or `Close` |
 

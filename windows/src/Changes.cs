@@ -23,6 +23,11 @@ namespace WordUp
         static readonly Regex Unit = new Regex("(" + Word + @"(?:['\u2019._@/:-]+" + Word + @")*|\S)(\s*)");
         const long Limit = 4000000;
 
+        public static int Words(string text)
+        {
+            return Unit.Matches(text).Cast<Match>().Count(u => !Regex.IsMatch(u.Groups[1].Value, "^[" + Punctuation + "]+$"));
+        }
+
         /// <summary>The pieces in order, or null if comparing says nothing useful.</summary>
         public static List<Change> Between(string old, string now)
         {
