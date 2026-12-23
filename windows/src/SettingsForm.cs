@@ -18,7 +18,7 @@ namespace WordUp
         readonly TextBox style = new TextBox { Width = Wide, Height = 90, Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical };
         readonly TextBox title = new TextBox { Width = Wide - 94, MaxLength = 24 };
         readonly Button remove;
-        readonly OwnStyle common = new OwnStyle { Name = "Normal, Shorter, Formal and Friendlier", Text = Settings.HowToRewrite };
+        readonly OwnStyle common = new OwnStyle { Name = "Normal, Shorter, Formal, Friendlier and Natural", Text = Settings.HowToRewrite };
         readonly List<OwnStyle> mine = Settings.MyStyles.Select(s => new OwnStyle { Id = s.Id, Name = s.Name, Text = Settings.MyStyle(s.Id) }).ToList();
         OwnStyle editing;
         string firstId = Settings.FirstStyle;

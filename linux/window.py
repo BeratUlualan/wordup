@@ -538,7 +538,7 @@ def settings(folder, providers):
     fill(language, LANGUAGES, read(path("language.txt")) or SAME)
     add("Write in (pick a language, or type one). Grammar never translates.", language)
     # One text box for the instructions of all styles that can be changed: the common ones, then your own.
-    common = {"name": "Normal, Shorter, Formal and Friendlier", "text": read(path("style.txt"))}
+    common = {"name": "Normal, Shorter, Formal, Friendlier and Natural", "text": read(path("style.txt"))}
     mine = [{"id": ident, "name": label, "text": read(path("styles", ident + ".txt"))} for ident, label in MINE]
     state.update(editing=common, first=read(path("first-style.txt")) or STYLES[0][0], filling=False)
     which = Gtk.ComboBoxText()

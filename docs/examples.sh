@@ -10,6 +10,8 @@ examples() {
   local grammar="Hi team, I wanted to let you know that the report is not ready yet because we are still waiting on the numbers from finance. Can you please tell them to send them ASAP?"
   local ask="make a table of our sales last year and compare it with this year, also tell me what should we do"
   local prompt="Create a table of our sales last year and compare it with this year. Then tell me what we should do next, based on the comparison."
+  local ai="I hope this message finds you well! I wanted to reach out regarding the Q3 report. It is not just late — it is blocking the budget review. Rest assured, we are actively working to deliver it by Friday."
+  local natural="The Q3 report is late, and it's holding up the budget review. We're working on it and will get it to you by Friday."
   local view
   for view in off on; do
     example "normal-$view" normal $view "$mail" "$normal"
@@ -18,6 +20,7 @@ examples() {
     example "friendly-$view" friendly $view "$mail" "$friendly"
     example "grammar-$view" grammar $view "$mail" "$grammar"
     example "prompt-$view" prompt $view "$ask" "$prompt"
+    example "natural-$view" natural $view "$ai" "$natural"
   done
   example translate normal off "Merhaba, rapor henüz hazır değil. Finanstan rakamları bekliyoruz." "Hi, the report isn't ready yet. We are waiting for the numbers from finance."
 }

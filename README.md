@@ -7,7 +7,7 @@ subscription you already have, so you need no API key.
 
 <img src="docs/popup.png" width="520" alt="The popup">
 
-- **Six styles:** Normal, Shorter, Formal, Friendlier, Grammar, and AI prompt, which turns a rough request into a clear one for an AI assistant
+- **Seven styles:** Normal, Shorter, Formal, Friendlier, Grammar, AI prompt, which turns a rough request into a clear one for an AI assistant, and Natural, which makes AI-written text sound like a person
 - **Your own styles:** save your instructions under a name and get a button for them
 - **Shows what changed:** new words are highlighted and removed ones crossed out
 - **Translates:** write in your own language and get the result in another
@@ -54,7 +54,7 @@ prints two commands to add in your keyboard settings.
 | Button | What it does |
 |---|---|
 | AI and language, at the top | Switches to another AI or language, rewrites the text with it and remembers it |
-| Normal, Shorter, Formal, Friendlier, Grammar, AI prompt | Rewrites your original text in that style. The highlighted one is on screen |
+| Normal, Shorter, Formal, Friendlier, Grammar, AI prompt, Natural | Rewrites your original text in that style. The highlighted one is on screen |
 | Your own styles | The same, with your instructions. They come after the other styles. Styles that don't fit on the line are under **More** |
 | Original | Unfolds your original text |
 | Pencil | Changes your original text, and the AI writes a new version of it |
@@ -91,6 +91,10 @@ These are sample texts, and an AI's wording will differ. On the left is **Clean*
 | <img src="docs/styles/grammar-off.png" width="400" alt="Grammar, Clean"> | <img src="docs/styles/grammar-on.png" width="400" alt="Grammar, Changes"> |
 | **AI prompt**: turns a rough request into a clear one | |
 | <img src="docs/styles/prompt-off.png" width="400" alt="AI prompt, Clean"> | <img src="docs/styles/prompt-on.png" width="400" alt="AI prompt, Changes"> |
+| **Natural**: less like AI, with plain words and no stock phrases | |
+| <img src="docs/styles/natural-off.png" width="400" alt="Natural, Clean"> | <img src="docs/styles/natural-on.png" width="400" alt="Natural, Changes"> |
+
+**Natural** is for text that reads well. It isn't made to get past AI detectors, and it is told not to add opinions, stories or mistakes.
 
 **Translation:** two languages can't be compared, so **Changes** is off.
 
@@ -112,7 +116,7 @@ A rewrite can change a detail, leave something out or sound sure about something
 | **Your own command** | Used only when the AI is "Other". The command gets the text on standard input and prints the answer | For programs that WordUp doesn't list |
 | **First rewrite** | The style you get when you press the shortcut | Pick **AI prompt** if you mostly write to an AI assistant |
 | **Write in** | The language of the result. If your text is in another language, it is translated | "Same as the original" never translates, and neither does the Grammar style |
-| **How to rewrite in** | The instructions. The first choice is shared by Normal, Shorter, Formal and Friendlier | Add your own rules, such as "Use British spelling" or "Never use exclamation marks" |
+| **How to rewrite in** | The instructions. The first choice is shared by Normal, Shorter, Formal, Friendlier and Natural | Add your own rules, such as "Use British spelling" or "Never use exclamation marks" |
 | **Show a Replace button** | Adds **Replace** to the popup. Mac only | It needs a permission, [see below](#replace-the-text-directly-mac) |
 
 **Save** keeps your changes. The text on screen stays as it is, so press **Retry** to see the difference.

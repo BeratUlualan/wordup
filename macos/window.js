@@ -12,7 +12,7 @@ let app, handler, delegate = {};               // delegate: what to do when the 
 const actions = {};       // tag -> what to do without closing the window
 const CLOSE = 1, RETRY = 2, COPY = 3, SETTINGS = 4, CONNECT = 5, PREVIOUS = 6, NEXT = 7, EDIT = 8, PICK = 9,
   NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13, VIEW = 14, ORIGINAL = 15, PICK_LANGUAGE = 16, TOGGLE = 17, MORE = 18, REPLACE = 19;
-const WIDTHS = [68, 70, 68, 80, 78, 86];     // of the style buttons
+const WIDTHS = [68, 70, 68, 80, 78, 86, 72]; // of the style buttons
 const SOLID = 0.85;                          // how solid the windows are: 1 is only frosted, less lets more through
 const MOST_STYLES = 8;                       // of your own
 let STYLES = [], MINE = [], LANGUAGES = [], SAME = '';
@@ -862,7 +862,7 @@ function showSettings(dir, list) {
   title.setPlaceholderString($('Name of your style'));
   const remove = addButton(win, 'Remove', REMOVE_STYLE, w - 110, h - 359, 94, 30, '');
   const style = addText(win, '', 18, 104, w - 36, h - 466, true);
-  const common = { name: 'Normal, Shorter, Formal and Friendlier', text: readFile(dir + '/style.txt') };
+  const common = { name: 'Normal, Shorter, Formal, Friendlier and Natural', text: readFile(dir + '/style.txt') };
   const mine = MINE.map(function (s) { return { id: s.id, name: s.name, text: s.text }; });
   let editing = common, firstId = readFile(dir + '/first-style.txt');
 

@@ -7,7 +7,7 @@ sahip olduğunuz yapay zekâ aboneliğini kullanır, API anahtarı gerekmez.
 
 <img src="docs/popup.png" width="520" alt="WordUp penceresi">
 
-- **Altı stil:** Normal, Shorter (kısa), Formal (resmî), Friendlier (samimi), Grammar (yalnızca dil bilgisi) ve AI prompt (kaba bir isteği yapay zekâ için net bir talimata çevirir)
+- **Yedi stil:** Normal, Shorter (kısa), Formal (resmî), Friendlier (samimi), Grammar (yalnızca dil bilgisi), AI prompt (kaba bir isteği yapay zekâ için net bir talimata çevirir) ve Natural (yapay zekânın yazdığı metni insan yazmış gibi doğal yapar)
 - **Kendi stilleriniz:** talimatınızı bir adla kaydedin, kendi düğmesi olsun
 - **Neyin değiştiğini gösterir:** yeni kelimeler vurgulanır, çıkarılanların üstü çizilir
 - **Çeviri:** kendi dilinizde yazın, sonucu başka bir dilde alın
@@ -54,7 +54,7 @@ ayarlarınıza ekleyeceğiniz iki komutu gösterir.
 | Düğme | Ne yapar? |
 |---|---|
 | Üstteki yapay zekâ ve dil | Başka bir yapay zekâya veya dile geçer, metni onunla yeniden yazar ve seçimi hatırlar |
-| Normal, Shorter, Formal, Friendlier, Grammar, AI prompt | Orijinal metninizi o stille yeniden yazar. Renkli olan, ekrandaki stildir |
+| Normal, Shorter, Formal, Friendlier, Grammar, AI prompt, Natural | Orijinal metninizi o stille yeniden yazar. Renkli olan, ekrandaki stildir |
 | Kendi stilleriniz | Aynısını sizin talimatınızla yapar. Diğer stillerden sonra gelir. Satıra sığmayanlar **More** altındadır |
 | Original | Orijinal metni açar |
 | Kalem | Orijinal metni değiştirir, yapay zekâ yeni bir versiyon yazar |
@@ -91,6 +91,10 @@ Pencereyi kenarından çekip büyütebilirsiniz, boyutunu hatırlar.
 | <img src="docs/styles/grammar-off.png" width="400" alt="Grammar, Clean"> | <img src="docs/styles/grammar-on.png" width="400" alt="Grammar, Changes"> |
 | **AI prompt**: kaba bir isteği netleştirir | |
 | <img src="docs/styles/prompt-off.png" width="400" alt="AI prompt, Clean"> | <img src="docs/styles/prompt-on.png" width="400" alt="AI prompt, Changes"> |
+| **Natural**: yapay zekâ gibi değil, sade kelimelerle ve kalıp sözler olmadan | |
+| <img src="docs/styles/natural-off.png" width="400" alt="Natural, Clean"> | <img src="docs/styles/natural-on.png" width="400" alt="Natural, Changes"> |
+
+**Natural** metnin iyi okunması içindir. Yapay zekâ dedektörlerini atlatmak için yapılmadı. Talimatı görüş, hikâye veya hata eklemesini yasaklar.
 
 **Çeviri:** iki dil karşılaştırılamadığı için **Changes** kapalıdır.
 
@@ -112,7 +116,7 @@ okuyun. **Changes** farkları hızlıca gösterir. İsimlere, sayılara, tarihle
 | **Your own command** | Yalnızca "Other" seçiliyse kullanılır. Komut metni standart girdiden alır, cevabı yazdırır | WordUp listesinde olmayan programlar için |
 | **First rewrite** | Kısayola bastığınızda gelen ilk stil | En çok yapay zekâya yazıyorsanız **AI prompt** seçin |
 | **Write in** | Sonucun dili. Metin başka bir dildeyse çevrilir | "Same as the original" hiç çevirmez, Grammar stili de çevirmez |
-| **How to rewrite in** | Talimatlar. İlk seçenek Normal, Shorter, Formal ve Friendlier için ortaktır | Kendi kurallarınızı ekleyin, örneğin "Ünlem işareti kullanma" |
+| **How to rewrite in** | Talimatlar. İlk seçenek Normal, Shorter, Formal, Friendlier ve Natural için ortaktır | Kendi kurallarınızı ekleyin, örneğin "Ünlem işareti kullanma" |
 | **Show a Replace button** | Pencereye **Replace** düğmesini ekler. Yalnızca Mac'te | Bir izin gerekir, [aşağıya bakın](#metni-doğrudan-değiştirme-mac) |
 
 **Save** değişiklikleri kaydeder. Ekrandaki metin aynı kalır, farkı görmek için **Retry**'a basın.

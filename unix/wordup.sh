@@ -7,7 +7,7 @@
 # wordup.sh providers   list the AIs, for the installer
 # wordup.sh version     which version this is
 # wordup.sh print       rewrite stdin to stdout
-# A second word picks the style: normal, shorter, formal, friendly, grammar or prompt.
+# A second word picks the style: normal, shorter, formal, friendly, grammar, prompt or natural.
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="${WORDUP_DIR:-$HOME/.wordup}"
 export WORDUP_APP="$APP" WORDUP_DIR="$DIR"

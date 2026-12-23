@@ -20,7 +20,7 @@ instructions() {
   case "$style" in
     grammar|prompt) cat "$file" ;;
     my-*) if is_style "$style"; then cat "$DIR/styles/$style.txt"; else cat "$DIR/style.txt"; fi ;;
-    shorter|formal|friendly) cat "$DIR/style.txt" "$file" ;;
+    shorter|formal|friendly|natural) cat "$DIR/style.txt" "$file" ;;
     *) cat "$DIR/style.txt" ;;
   esac
   # Grammar only corrects, so it stays in the language of the text.
