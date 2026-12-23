@@ -12,7 +12,7 @@ subscription you already have, so you need no API key.
 - **Shows what changed:** new words are highlighted and removed ones crossed out
 - **Translates:** write in your own language and get the result in another
 - **Try again:** Retry gives a different version, and the arrows bring back earlier ones
-- **Your text stays as it is** until you paste the new version
+- **Your text stays as it is** until you paste the new version, or press **Replace** on a Mac
 
 ## Install
 
@@ -61,7 +61,7 @@ prints two commands to add in your keyboard settings.
 | Clean, Changes | **Clean** is the new text. Click it to make your final changes, without asking the AI again. **Changes** marks what is new and what was removed. A sentence that was mostly rewritten is shown whole, the old one and then the new one. Grammar starts with Changes, the other styles with Clean, until you choose otherwise |
 | Retry | Gives a different version in the same style |
 | Arrows | Move through all versions |
-| Replace | Mac only, once you turn it on. Puts the new text in the place of the one you selected |
+| Replace | Puts the new text in the place of the one you selected. Mac only, and [you turn it on first](#replace-the-text-directly-mac) |
 | Copy text | Copies the clean text, with anything you typed, and closes the popup |
 | Gear | Opens the settings |
 
@@ -113,19 +113,38 @@ A rewrite can change a detail, leave something out or sound sure about something
 | **First rewrite** | The style you get when you press the shortcut | Pick **AI prompt** if you mostly write to an AI assistant |
 | **Write in** | The language of the result. If your text is in another language, it is translated | "Same as the original" never translates, and neither does the Grammar style |
 | **How to rewrite in** | The instructions. The first choice is shared by Normal, Shorter, Formal and Friendlier | Add your own rules, such as "Use British spelling" or "Never use exclamation marks" |
+| **Show a Replace button** | Adds **Replace** to the popup. Mac only | It needs a permission, [see below](#replace-the-text-directly-mac) |
 
 **Save** keeps your changes. The text on screen stays as it is, so press **Retry** to see the difference.
 **Save and sign in** also opens the sign-in for the chosen AI. **Cancel** changes nothing.
 
-**Replace (Mac)** saves you the paste. Turn on **Show a Replace button** and save. macOS then asks you to allow
-**WordUp Replace** under **System Settings > Privacy & Security > Accessibility**. That permission lets this small helper app
-press Cmd + C and Cmd + V in the app you came from. It first checks that the same text is still selected there. If it isn't,
-nothing is touched, and the new text is copied instead. After a replacement, Cmd + Z in the app brings the old text back.
-If an update of WordUp changes the helper, macOS asks again.
-
 **To make your own style,** choose **New style...** under **How to rewrite in**, give it a name such as "Executive summary",
 and write what the AI should do. You can have eight. A style of your own replaces the shared instructions, so include
 everything it needs. It can also be your **First rewrite**.
+
+## Replace the text directly (Mac)
+
+**Replace** puts the new text where the old one was, so you don't have to paste it. It is off until you turn it on:
+
+1. In the settings, tick **Show a Replace button** and press **Save**.
+2. macOS asks for a permission. Open **System Settings > Privacy & Security > Accessibility** and turn on **WordUp Replace**.
+   This is not the **Accessibility** page in the sidebar, which has VoiceOver and Zoom.
+3. Select text, press Ctrl + Option + Cmd + R, then press **Replace** or Cmd + P.
+
+This command opens the right page:
+
+```
+open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+```
+
+- **It checks first.** If the same text is no longer selected, your text isn't touched. The new text is copied, and WordUp tells you why.
+- **To undo,** press Cmd + Z in the app.
+- **Your clipboard** then holds the new text, as after Copy text.
+- **No button?** It isn't there when you use the shortcut for copied text, since nothing is selected then.
+- **WordUp Replace isn't in the list?** Press **+** below the list, then Cmd + Shift + G, and enter `~/.wordup/WordUp Replace.app`.
+- **Asked again after an update?** That happens when the update changes this part of WordUp. Turn it on again.
+
+On a work computer, your company may block this permission. Copy text works without it.
 
 ## Which subscriptions work
 
@@ -187,6 +206,8 @@ The AIs run without their tools, so text that you select can't make them read yo
 [A test](tests/ai-tools.sh) checks this every week with the real programs of ChatGPT, Claude, Gemini Code Assist, Grok, Kimi and
 Mistral. Antigravity, Copilot and Cursor are started with their own safe settings, but can't be tested this way.
 **Your own command** has no such limits: it can do anything that you can do on your computer.
+
+**Replace** is the only part with the Mac's Accessibility permission. It presses Cmd + C and Cmd + V, and only when you press Replace.
 
 ## Remove
 

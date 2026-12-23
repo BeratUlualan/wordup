@@ -12,7 +12,7 @@ sahip olduğunuz yapay zekâ aboneliğini kullanır, API anahtarı gerekmez.
 - **Neyin değiştiğini gösterir:** yeni kelimeler vurgulanır, çıkarılanların üstü çizilir
 - **Çeviri:** kendi dilinizde yazın, sonucu başka bir dilde alın
 - **Yeniden deneme:** Retry farklı bir versiyon verir, oklar öncekileri geri getirir
-- **Metniniz değişmez:** yeni halini siz yapıştırana kadar aynı kalır
+- **Metniniz değişmez:** yeni halini siz yapıştırana veya Mac'te **Replace**'e basana kadar aynı kalır
 
 ## Kurulum
 
@@ -61,7 +61,7 @@ ayarlarınıza ekleyeceğiniz iki komutu gösterir.
 | Clean, Changes | **Clean** yeni metindir. Tıklayıp son düzeltmelerinizi yapabilirsiniz, yapay zekâ yeniden çalışmaz. **Changes** eklenen ve çıkarılan yerleri işaretler. Büyük ölçüde değişen cümleler bütün olarak gösterilir, önce eskisi, sonra yenisi. Siz değiştirmedikçe Grammar Changes ile, diğer stiller Clean ile açılır |
 | Retry | Aynı stilde farklı bir versiyon verir |
 | Oklar | Bütün versiyonlar arasında gezdirir |
-| Replace | Yalnızca Mac'te ve siz açarsanız. Yeni metni, seçtiğiniz metnin yerine koyar |
+| Replace | Yeni metni, seçtiğiniz metnin yerine koyar. Yalnızca Mac'te vardır ve [önce açmanız gerekir](#metni-doğrudan-değiştirme-mac) |
 | Copy text | Temiz metni, yazdıklarınızla birlikte kopyalar ve pencereyi kapatır |
 | Dişli | Ayarları açar |
 
@@ -113,19 +113,38 @@ okuyun. **Changes** farkları hızlıca gösterir. İsimlere, sayılara, tarihle
 | **First rewrite** | Kısayola bastığınızda gelen ilk stil | En çok yapay zekâya yazıyorsanız **AI prompt** seçin |
 | **Write in** | Sonucun dili. Metin başka bir dildeyse çevrilir | "Same as the original" hiç çevirmez, Grammar stili de çevirmez |
 | **How to rewrite in** | Talimatlar. İlk seçenek Normal, Shorter, Formal ve Friendlier için ortaktır | Kendi kurallarınızı ekleyin, örneğin "Ünlem işareti kullanma" |
+| **Show a Replace button** | Pencereye **Replace** düğmesini ekler. Yalnızca Mac'te | Bir izin gerekir, [aşağıya bakın](#metni-doğrudan-değiştirme-mac) |
 
 **Save** değişiklikleri kaydeder. Ekrandaki metin aynı kalır, farkı görmek için **Retry**'a basın.
 **Save and sign in** ayrıca seçilen yapay zekâ için girişi açar. **Cancel** hiçbir şeyi değiştirmez.
 
-**Replace (Mac)** sizi yapıştırmaktan kurtarır. **Show a Replace button** seçeneğini açıp kaydedin. macOS, **Sistem Ayarları >
-Gizlilik ve Güvenlik > Erişilebilirlik** altında **WordUp Replace** için izin ister. Bu izin, küçük yardımcı uygulamanın geldiğiniz
-uygulamada Cmd + C ve Cmd + V tuşlarına basmasını sağlar. Önce aynı metnin hâlâ seçili olduğuna bakar. Değilse hiçbir şeye dokunmaz,
-yeni metni kopyalar. Değiştirdikten sonra o uygulamada Cmd + Z eski metni geri getirir. Bir güncelleme yardımcı uygulamayı
-değiştirirse macOS yeniden izin ister.
-
 **Kendi stilinizi yapmak için** **How to rewrite in** altında **New style...** seçin, bir ad verin (örneğin "Yönetici özeti") ve
 yapay zekânın ne yapacağını yazın. En fazla sekiz stil ekleyebilirsiniz. Kendi stiliniz ortak talimatın yerine geçer, bu yüzden
 gereken her şeyi yazın. **First rewrite** olarak da seçilebilir.
+
+## Metni doğrudan değiştirme (Mac)
+
+**Replace** yeni metni eskisinin yerine koyar, yapıştırmanız gerekmez. Siz açana kadar kapalıdır:
+
+1. Ayarlarda **Show a Replace button** kutusunu işaretleyip **Save**'e basın.
+2. macOS bir izin ister. **Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik** sayfasını açıp **WordUp Replace**'i etkinleştirin.
+   Kenar çubuğundaki, VoiceOver ve Zoom'un olduğu **Erişilebilirlik** sayfası bu değildir.
+3. Metni seçin, Ctrl + Option + Cmd + R'ye basın, sonra **Replace**'e veya Cmd + P'ye basın.
+
+Bu komut doğru sayfayı açar:
+
+```
+open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+```
+
+- **Önce kontrol eder.** Aynı metin artık seçili değilse metninize dokunmaz. Yeni metni kopyalar ve nedenini söyler.
+- **Geri almak için** o uygulamada Cmd + Z'ye basın.
+- **Panonuzda** artık yeni metin olur, Copy text'te olduğu gibi.
+- **Düğme yok mu?** Kopyalanan metin kısayolunda görünmez, çünkü o sırada seçili metin yoktur.
+- **WordUp Replace listede yok mu?** Listenin altındaki **+** düğmesine, sonra Cmd + Shift + G'ye basın ve `~/.wordup/WordUp Replace.app` yazın.
+- **Güncellemeden sonra yine mi izin istiyor?** Güncelleme WordUp'ın bu bölümünü değiştirdiyse olur. Yeniden etkinleştirin.
+
+İş bilgisayarında şirketiniz bu izni engellemiş olabilir. Copy text izinsiz çalışır.
 
 ## Hangi abonelikler çalışır?
 
@@ -177,6 +196,8 @@ Yapay zekâlar kendi araçları olmadan çalışır, yani seçtiğiniz metin onl
 [Bir test](tests/ai-tools.sh) bunu her hafta ChatGPT, Claude, Gemini Code Assist, Grok, Kimi ve Mistral'in gerçek programlarıyla
 dener. Antigravity, Copilot ve Cursor kendi güvenli ayarlarıyla başlatılır ama bu yolla denenemez. **Your own command** için böyle
 bir sınır yoktur: bilgisayarınızda sizin yapabildiğiniz her şeyi yapabilir.
+
+Mac'in Erişilebilirlik izni yalnızca **Replace** için kullanılır. Cmd + C ve Cmd + V tuşlarına, yalnızca siz Replace'e bastığınızda basar.
 
 ## Kaldırma
 
