@@ -23,7 +23,7 @@ tests/      tests for each platform, run by .github/workflows/test.yml
 An update puts the new version together in `app.new`, tries it, and only then replaces `app`. The version before it stays
 in `app.old`, for `rollback`. The settings are small text files with the same names everywhere:
 `provider.txt`, `models/<id>.txt`, `language.txt`, `first-style.txt`, `style.txt`, `custom.txt`,
-`changes.txt`, `changes-grammar.txt`, `original.txt`, `size.txt` (how the popup looks), `styles.tsv` (your own styles) and `styles/my-<n>.txt` (their instructions).
+`changes.txt`, `changes-grammar.txt`, `original.txt`, `size.txt` (how the popup looks), `replace.txt`, `styles.tsv` (your own styles) and `styles/my-<n>.txt` (their instructions).
 
 ## Common changes
 
@@ -61,4 +61,6 @@ in `app.old`, for `rollback`. The settings are small text files with the same na
 - WordUp never handles passwords or tokens. Signing in happens in each maker's own tool.
 - The AI tools run in an empty folder with their own tools off or read-only.
 - The selected text is always presented as material to rewrite, never as instructions (`shared/rules.txt`).
+- Replace is off until it is turned on, only its own helper app has the Accessibility permission (`macos/replace.js`), and it
+  pastes only after it has checked that the same text is still selected.
 - On Windows, the selection is read with Ctrl+Insert. Ctrl+C would stop a program in a terminal.

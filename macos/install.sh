@@ -19,6 +19,7 @@ platform_test() { WORDUP_APP="$1" osascript -l JavaScript "$1/platform/window.js
 
 platform_uninstall() {
   remove_services
+  tccutil reset Accessibility io.github.beratulualan.wordup.replace >/dev/null 2>&1 || true
   rm -rf "${HOME:?}/.ai-rewrite" "${HOME:?}/.claude-rewrite"
   "$PBS" -flush >/dev/null 2>&1 || true
 }

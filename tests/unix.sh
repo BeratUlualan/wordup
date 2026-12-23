@@ -32,6 +32,8 @@ read_clipboard() { echo "copied text"; }
 write_clipboard() { cat > "$T/clipboard"; }
 plain_dialog() { return 1; }
 open_connect() { echo connect >> "$T/log"; }
+can_replace() { [ -f "$T/replace" ]; }
+replace_selection() { printf 'replace [%s] with [%s] (%s)\n' "$1" "$2" "$WORDUP_REPLACE" >> "$T/log"; }
 ui() {
   if [ "$1" = busy ]; then
     if [ -f "$T/slow" ]; then sleep 0.3; echo Close; return; fi
@@ -117,6 +119,10 @@ printf 'my text' > "$T/selection"
 popup selection "$(printf 'Typed Retry 1\nCopy 1')"
 is "keeps what you type into a version" "$(cat "$T/clipboard"; echo x)" "$(printf '  typed over\nx')"
 is "tells the popup which AIs are connected" "$(grep -c '^codex|ChatGPT|1$' "$WORDUP_DIR/connected.txt")" 1
+touch "$T/replace"
+popup selection "$(printf 'Edit 1\nEdited new words\nReplace 2')"
+is "replaces what was selected, not the edited original" "$(grep -A 1 '^replace' "$T/log" | tr -d '\n')" "replace [my text] with [v1 of new words] (on)"
+rm -f "$T/replace"
 mkdir -p "$WORDUP_DIR/styles"
 printf 'my-1\tPirate\n' > "$WORDUP_DIR/styles.tsv"
 echo "Write like a pirate." > "$WORDUP_DIR/styles/my-1.txt"

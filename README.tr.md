@@ -61,6 +61,7 @@ ayarlarınıza ekleyeceğiniz iki komutu gösterir.
 | Clean, Changes | **Clean** yeni metindir. Tıklayıp son düzeltmelerinizi yapabilirsiniz, yapay zekâ yeniden çalışmaz. **Changes** eklenen ve çıkarılan yerleri işaretler. Büyük ölçüde değişen cümleler bütün olarak gösterilir, önce eskisi, sonra yenisi. Siz değiştirmedikçe Grammar Changes ile, diğer stiller Clean ile açılır |
 | Retry | Aynı stilde farklı bir versiyon verir |
 | Oklar | Bütün versiyonlar arasında gezdirir |
+| Replace | Yalnızca Mac'te ve siz açarsanız. Yeni metni, seçtiğiniz metnin yerine koyar |
 | Copy text | Temiz metni, yazdıklarınızla birlikte kopyalar ve pencereyi kapatır |
 | Dişli | Ayarları açar |
 
@@ -115,6 +116,12 @@ okuyun. **Changes** farkları hızlıca gösterir. İsimlere, sayılara, tarihle
 
 **Save** değişiklikleri kaydeder. Ekrandaki metin aynı kalır, farkı görmek için **Retry**'a basın.
 **Save and sign in** ayrıca seçilen yapay zekâ için girişi açar. **Cancel** hiçbir şeyi değiştirmez.
+
+**Replace (Mac)** sizi yapıştırmaktan kurtarır. **Show a Replace button** seçeneğini açıp kaydedin. macOS, **Sistem Ayarları >
+Gizlilik ve Güvenlik > Erişilebilirlik** altında **WordUp Replace** için izin ister. Bu izin, küçük yardımcı uygulamanın geldiğiniz
+uygulamada Cmd + C ve Cmd + V tuşlarına basmasını sağlar. Önce aynı metnin hâlâ seçili olduğuna bakar. Değilse hiçbir şeye dokunmaz,
+yeni metni kopyalar. Değiştirdikten sonra o uygulamada Cmd + Z eski metni geri getirir. Bir güncelleme yardımcı uygulamayı
+değiştirirse macOS yeniden izin ister.
 
 **Kendi stilinizi yapmak için** **How to rewrite in** altında **New style...** seçin, bir ad verin (örneğin "Yönetici özeti") ve
 yapay zekânın ne yapacağını yazın. En fazla sekiz stil ekleyebilirsiniz. Kendi stiliniz ortak talimatın yerine geçer, bu yüzden

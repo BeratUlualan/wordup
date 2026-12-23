@@ -16,6 +16,8 @@ settings() {
     id="$(basename "$line" .txt)"
     is_style "$id" || rm -f "$line"
   done
+  # Only some platforms have something to do here.
+  if type after_settings >/dev/null 2>&1; then after_settings </dev/null >/dev/null 2>&1 & fi
 }
 
 kill_tree() {
@@ -51,7 +53,7 @@ rewrite_with_progress() {
 }
 
 popup() {
-  local text kind answer button at name model i
+  local text kind answer button at name model i selected="$input"
   local texts=() styles=() originals=() args
   TMP="$(mktemp -d)" || return 1
   trap 'rm -rf "$TMP"' EXIT
@@ -100,6 +102,9 @@ popup() {
       fi
       # The window with all the buttons. If it can't be drawn, use a plain dialog.
       # It answers with a word and, for a result, the number of the version on screen.
+      WORDUP_REPLACE=""
+      if type can_replace >/dev/null 2>&1 && can_replace; then WORDUP_REPLACE=on; fi
+      export WORDUP_REPLACE
       answer="$(ui "${args[@]}" 2>>"$DIR/last-error.txt")" ||
         answer="$(plain_dialog "$kind" "$text" 2>/dev/null)"
       button="${answer%% *}"
@@ -140,6 +145,7 @@ popup() {
     case "$button" in
       Edit) input="$(cat "$TMP/edited"; echo x)"; input="${input%x}"; style="${styles[$((at - 1))]}" ;;
       Copy) printf '%s' "${texts[$((at - 1))]}" | write_clipboard; return 0 ;;
+      Replace) replace_selection "$selected" "${texts[$((at - 1))]}"; return 0 ;;
       Retry) if [ $kind = result ]; then style="${styles[$((at - 1))]}"; fi ;;
       *) is_style "$button" || return 0; style="$button" ;;
     esac

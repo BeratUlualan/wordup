@@ -61,6 +61,7 @@ prints two commands to add in your keyboard settings.
 | Clean, Changes | **Clean** is the new text. Click it to make your final changes, without asking the AI again. **Changes** marks what is new and what was removed. A sentence that was mostly rewritten is shown whole, the old one and then the new one. Grammar starts with Changes, the other styles with Clean, until you choose otherwise |
 | Retry | Gives a different version in the same style |
 | Arrows | Move through all versions |
+| Replace | Mac only, once you turn it on. Puts the new text in the place of the one you selected |
 | Copy text | Copies the clean text, with anything you typed, and closes the popup |
 | Gear | Opens the settings |
 
@@ -115,6 +116,12 @@ A rewrite can change a detail, leave something out or sound sure about something
 
 **Save** keeps your changes. The text on screen stays as it is, so press **Retry** to see the difference.
 **Save and sign in** also opens the sign-in for the chosen AI. **Cancel** changes nothing.
+
+**Replace (Mac)** saves you the paste. Turn on **Show a Replace button** and save. macOS then asks you to allow
+**WordUp Replace** under **System Settings > Privacy & Security > Accessibility**. That permission lets this small helper app
+press Cmd + C and Cmd + V in the app you came from. It first checks that the same text is still selected there. If it isn't,
+nothing is touched, and the new text is copied instead. After a replacement, Cmd + Z in the app brings the old text back.
+If an update of WordUp changes the helper, macOS asks again.
 
 **To make your own style,** choose **New style...** under **How to rewrite in**, give it a name such as "Executive summary",
 and write what the AI should do. You can have eight. A style of your own replaces the shared instructions, so include

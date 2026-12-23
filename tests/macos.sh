@@ -33,6 +33,25 @@ opens() {   # opens <what> <arguments>: the window is drawn without an error and
 opens busy busy "Rewriting..."
 opens result result ChatGPT 2 normal original one shorter original two
 opens error error ChatGPT "Not logged in"
+# The helper app for Replace is built, signed and answers. Without the permission it must not touch anything.
+(
+  APP="$WORDUP_APP" DIR="$WORDUP_DIR"
+  . "$APP/unix/lib/providers.sh"
+  . "$APP/platform/platform.sh"
+  build_replacer
+  codesign --verify "$REPLACER"
+  folder="$(mktemp -d)"
+  answer="$(run_replacer "$folder")"
+  case "$answer" in allowed|permission) echo "ok    the Replace helper answers: $answer" ;; *) echo "::error::The Replace helper answers: $answer"; exit 1 ;; esac
+  printf '1\nnot.an.app\n' > "$folder/target"
+  echo "some text" > "$folder/selected"
+  printf 'new text' > "$folder/new"
+  rm -f "$folder/result"
+  answer="$(run_replacer "$folder")"
+  case "$answer" in gone|permission) echo "ok    it leaves a closed app alone: $answer" ;; *) echo "::error::With a closed app, Replace answers: $answer"; exit 1 ;; esac
+  [ "$(pbpaste)" = "new text" ] || { echo "::error::The rewrite is not on the clipboard"; exit 1; }
+)
+opens message message "Copied instead" "Why it was copied"
 mkdir -p "$HOME/.wordup/styles"
 printf 'my-1\tPirate\n' > "$HOME/.wordup/styles.tsv"
 echo "Write like a pirate." > "$HOME/.wordup/styles/my-1.txt"

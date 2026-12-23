@@ -1,8 +1,9 @@
-// osascript -l JavaScript window.js busy <message>                       -> Close if cancelled
+// osascript -l JavaScript window.js busy <message>                       -> Close if cancelled. Also notes the app in front
 // osascript -l JavaScript window.js error <AI name> <text>               -> Retry, Connect, Settings or Close
 // osascript -l JavaScript window.js result <AI name> <n> <style> <original> <text>...  -> a word and the version on screen,
 //     such as "Copy 2". The word is Copy, Retry, Edit, Settings, Close or a style.
 // osascript -l JavaScript window.js edit <file> <text>                  -> Saved (in the file) or Close
+// osascript -l JavaScript window.js message <title> <text>               -> Close
 // osascript -l JavaScript window.js test                                 -> ok, without drawing anything
 // osascript -l JavaScript window.js settings <folder> <id|name|installed>...   -> Saved, Connect or Close
 ObjC.import('Cocoa');
@@ -10,7 +11,7 @@ ObjC.import('Cocoa');
 let app, handler, delegate = {};               // delegate: what to do when the window or text changes
 const actions = {};       // tag -> what to do without closing the window
 const CLOSE = 1, RETRY = 2, COPY = 3, SETTINGS = 4, CONNECT = 5, PREVIOUS = 6, NEXT = 7, EDIT = 8, PICK = 9,
-  NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13, VIEW = 14, ORIGINAL = 15, PICK_LANGUAGE = 16, TOGGLE = 17, MORE = 18;
+  NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13, VIEW = 14, ORIGINAL = 15, PICK_LANGUAGE = 16, TOGGLE = 17, MORE = 18, REPLACE = 19;
 const WIDTHS = [68, 70, 68, 80, 78, 86];     // of the style buttons
 const SOLID = 0.85;                          // how solid the windows are: 1 is only frosted, less lets more through
 const MOST_STYLES = 8;                       // of your own
@@ -354,6 +355,22 @@ function sentences(steps) {
   return found;
 }
 
+// The app that the text comes from is still in front here. Replace goes back to it.
+function rememberApp() {
+  const file = env('WORDUP_TMP') + '/target', front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+  if (!env('WORDUP_TMP') || readFile(file) || front.isNil() || front.bundleIdentifier.isNil()) return;
+  try { writeFile(file, Number(front.processIdentifier) + '\n' + front.bundleIdentifier.js); } catch (e) { /* no Replace, then */ }
+}
+
+function showMessage(title, text) {
+  const w = 460, th = textHeight(text, w - 40), win = makeWindow(title, w, th + 72);
+  addText(win, text, 15, 54, w - 30, th, false);
+  addEscape(win);
+  addButton(win, 'OK', COPY, w - 110, 14, 90, 30, '\r');
+  show(win);
+  return 'Close';
+}
+
 function showBusy(message) {
   const win = makeWindow('WordUp', 300, 56);
   const spin = $.NSProgressIndicator.alloc.initWithFrame($.NSMakeRect(16, 20, 16, 16));
@@ -365,6 +382,7 @@ function showBusy(message) {
   addButton(win, 'Cancel', CLOSE, 206, 13, 84, 30, '');
   // No activate here: the app you are in keeps the keyboard until the result shows.
   win.orderFrontRegardless;
+  rememberApp();
   app.runModalForWindow(win);
   return 'Close';
 }
@@ -602,6 +620,8 @@ function showResult(name, at, versions) {
   const copy = addButton(win, 'Copy text', COPY, 0, 0, 110, 30, '\r');
   copy.setToolTip($('Copy and close  (Return, or \u2318Return while you change the text)'));
   withImage(copy, 'doc.on.doc');
+  const canReplace = env('WORDUP_REPLACE') === 'on';
+  const swap = canReplace && withKey(addButton(win, 'Replace', REPLACE, 0, 0, 92, 30, ''), 'p', 'Put this in the place of the text you selected');
   const quick = addButton(win, '', COPY, 0, 0, 1, 1, '\r');       // while typing, Return makes a new line
   quick.setKeyEquivalentModifierMask(1 << 20);
   quick.setTransparent(true);
@@ -671,7 +691,8 @@ function showResult(name, at, versions) {
     put(previous, 16, 3, 24, 24);
     put(count, 40, 3, 50, 24);
     put(next, 90, 3, 24, 24);
-    put(retry, w - 226, 0, 92, 30);
+    put(retry, w - (canReplace ? 322 : 226), 0, 92, 30);
+    if (canReplace) put(swap, w - 226, 0, 92, 30);
     put(copy, w - 130, 0, 114, 30);
     y += 38;
     put(note, 20, 0, inside, 16);
@@ -795,11 +816,11 @@ function showResult(name, at, versions) {
   delegate = {};
   keep();
   versions.forEach(function (v, i) { if (v.typed !== undefined) writeExactly(env('WORDUP_TMP') + '/text-' + (i + 1), v.text); });
-  return (style ? style.id : { 2: 'Retry', 3: 'Copy', 4: 'Settings', 8: 'Edit' }[code] || 'Close') + ' ' + at;
+  return (style ? style.id : { 2: 'Retry', 3: 'Copy', 4: 'Settings', 8: 'Edit', 19: 'Replace' }[code] || 'Close') + ' ' + at;
 }
 
 function showSettings(dir, list) {
-  const w = 480, h = 566, win = makeWindow('WordUp settings', w, h);
+  const w = 480, h = 594, win = makeWindow('WordUp settings', w, h);
   const current = readFile(dir + '/provider.txt'), models = {};
   list.forEach(function (p) { models[p.id] = readFile(dir + '/models/' + p.id + '.txt'); });
 
@@ -840,7 +861,7 @@ function showSettings(dir, list) {
   const title = addField(win, '', 18, h - 356, w - 134, 24);
   title.setPlaceholderString($('Name of your style'));
   const remove = addButton(win, 'Remove', REMOVE_STYLE, w - 110, h - 359, 94, 30, '');
-  const style = addText(win, '', 18, 76, w - 36, h - 438, true);
+  const style = addText(win, '', 18, 104, w - 36, h - 466, true);
   const common = { name: 'Normal, Shorter, Formal and Friendlier', text: readFile(dir + '/style.txt') };
   const mine = MINE.map(function (s) { return { id: s.id, name: s.name, text: s.text }; });
   let editing = common, firstId = readFile(dir + '/first-style.txt');
@@ -894,6 +915,11 @@ function showSettings(dir, list) {
     editing = common;
     showStyles();
   };
+  const replace = addButton(win, 'Show a Replace button (needs the Accessibility permission)', REPLACE, 16, 74, w - 32, 22, '');
+  replace.setButtonType(3);                      // a checkbox
+  actions[REPLACE] = function () { /* it only changes its own state, which Save reads */ };
+  replace.setState(readFile(dir + '/replace.txt') === 'on' ? 1 : 0);
+  replace.setToolTip($('Puts the rewrite in the place of the text you selected, so that you need not paste it'));
   addLabel(win, 'Shortcuts: System Settings > Keyboard > Keyboard Shortcuts > Services', 18, 52, 450, 16);
 
   const pick = actions[PICK] = function () {
@@ -915,6 +941,7 @@ function showSettings(dir, list) {
   writeFile(dir + '/language.txt', lang === SAME ? '' : lang);
   writeFile(dir + '/first-style.txt', firstId);
   writeFile(dir + '/custom.txt', custom.stringValue.js);
+  writeFile(dir + '/replace.txt', Number(replace.state) === 1 ? 'on' : '');
   if (common.text.trim()) writeFile(dir + '/style.txt', common.text);
   mine.forEach(function (s) { writeFile(dir + '/styles/' + s.id + '.txt', s.text.trim() || common.text); });
   writeFile(dir + '/styles.tsv', mine.map(function (s) { return s.id + '\t' + s.name; }).join('\n'));
@@ -935,6 +962,7 @@ function run(argv) {
       return { id: p[0], name: p[1], installed: p[2] === '1' };
     }));
   }
+  if (argv[0] === 'message') return showMessage(argv[1], argv[2]);
   if (argv[0] === 'busy') return showBusy(argv[1]);
   if (argv[0] === 'edit') return showEdit(argv[1], argv[2]);
   if (argv[0] === 'error') return showError(argv[1], argv[2]);
