@@ -34,7 +34,8 @@ open_connect() { echo connect >> "$T/log"; }
 ui() {
   if [ "$1" = busy ]; then
     if [ -f "$T/slow" ]; then sleep 0.3; echo Close; return; fi
-    exec sleep 20
+    "$T/busy-window"   # a program of its own, like the real window
+    return
   fi
   { printf '%s' "$1"; shift; printf ' [%s]' "$@"; echo; } >> "$T/log"
   answer="$(head -n 1 "$T/plan")"
@@ -42,6 +43,9 @@ ui() {
   case "$answer" in Edited*) echo "${answer#Edited }" > "$1"; echo Saved ;; *) echo "$answer" ;; esac
 }
 PLATFORM
+
+printf '#!/bin/bash\nexec sleep 20.25\n' > "$T/busy-window"
+chmod +x "$T/busy-window"
 
 failed=0
 is() {   # is <what> <got> <expected>
@@ -80,6 +84,7 @@ is "lists the AIs" "$(wordup providers | sed -n 2p)" "codex|ChatGPT|1"
 echo "my text" > "$T/selection"
 popup selection "Copy 1"
 is "copies" "$(cat "$T/clipboard")" "v1 of my text"
+is "the Rewriting window goes away" "$(pgrep -f "sleep 20.25" | wc -l | tr -d ' ')" 0
 popup clipboard "Copy 1"
 is "rewrites the clipboard" "$(cat "$T/clipboard")" "v1 of copied text"
 popup selection "$(printf 'Retry 1\nRetry 2\nCopy 2')"

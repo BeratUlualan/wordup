@@ -37,7 +37,8 @@ rewrite_with_progress() {
     sleep 0.1
   done
   wait $work || status=1
-  kill $busy 2>/dev/null
+  # The window is a child of $busy, so ending $busy alone would leave it on screen.
+  kill_tree $busy
   wait $busy 2>/dev/null
   text="$(cat "$TMP/out")"
   return $status
