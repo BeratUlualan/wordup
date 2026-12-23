@@ -9,14 +9,30 @@ $null, $name, $command, $login, $null, $install, $note = $row -split "`t"
 
 function Update-Path {
     $env:Path = @($env:Path, [Environment]::GetEnvironmentVariable('Path', 'User'), [Environment]::GetEnvironmentVariable('Path', 'Machine'),
-        "$env:USERPROFILE\.local\bin", "$env:APPDATA\npm", "$env:LOCALAPPDATA\agy\bin", "$env:LOCALAPPDATA\cursor-agent") -join ';'
+        "$env:USERPROFILE\.local\bin", "$env:APPDATA\npm", "$env:LOCALAPPDATA\agy\bin", "$env:LOCALAPPDATA\cursor-agent",
+        "$env:USERPROFILE\.grok\bin", "$env:USERPROFILE\.kimi-code\bin", "$env:LOCALAPPDATA\Programs\Ollama") -join ';'
+}
+
+# A model on this computer needs no sign-in, but it has to be downloaded once.
+function Get-LocalModel {
+    $starter = 'gemma4'
+    $list = & cmd.exe /c 'ollama list 2>nul'
+    if ($LASTEXITCODE -ne 0) {
+        Start-Process ollama -ArgumentList 'serve' -WindowStyle Hidden
+        for ($i = 0; $i -lt 10 -and $LASTEXITCODE -ne 0; $i++) { Start-Sleep 2; $list = & cmd.exe /c 'ollama list 2>nul' }
+    }
+    if (@($list | Select-Object -Skip 1 | Where-Object { $_ -and $_ -notmatch 'cloud|embed' }).Count -gt 0) { return $true }
+    Write-Host "Ollama needs a model. `"$starter`" is a good start for a computer with 16 GB of memory (download: 7 to 10 GB)."
+    if ((Read-Host 'Download it now? [y/N]') -notmatch '^(y|yes)$') { Write-Host 'To get another one:  ollama pull <name>   (see ollama.com/library)'; return $false }
+    & cmd.exe /c "ollama pull $starter" | Out-Host
+    return $LASTEXITCODE -eq 0
 }
 
 function Connect-Provider {
     if ($command -eq '-') { Write-Host 'Your own command has no sign-in here. Set it up yourself.'; return $false }
     Update-Path
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
-        Write-Host "To use your $name subscription, this computer needs the maker's own free tool, `"$command`"."
+        Write-Host "To use $name, this computer needs the maker's own free tool, `"$command`"."
         Write-Host "It installs with the maker's command:  $install"
         if ((Read-Host 'Install it now? [y/N]') -notmatch '^(y|yes)$') { Write-Host 'Not installed.'; return $false }
         # The maker's installer may end its process, so give it one of its own.
@@ -27,6 +43,7 @@ function Connect-Provider {
             return $false
         }
     }
+    if ($command -eq 'ollama') { return Get-LocalModel }
     Write-Host "Your browser will open. Sign in with your normal $name account."
     if ($note -ne '-') { Write-Host $note }
     & cmd.exe /c $login | Out-Host

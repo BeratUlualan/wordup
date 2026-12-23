@@ -65,7 +65,7 @@ Bir düğmenin kısayolunu görmek için üzerine gelin. Esc, kopyalamadan kapat
 |---|---|---|
 | **AI subscription** | Metninizi yazan yapay zekâ. "Not connected", aracı henüz kurulmamış demektir | Birini seçip **Save and sign in**'e basın |
 | **Model** | O yapay zekânın hangi modelinin kullanılacağı. Her yapay zekâ kendi seçimini hatırlar | Default, kararı yapay zekâya bırakır. Küçük modeller çoğu zaman daha hızlıdır |
-| **Your own command** | Yalnızca "Other" seçiliyse kullanılır. Komut metni standart girdiden alır, cevabı yazdırır | `ollama run llama3.2` kendi bilgisayarınızdaki bir modeli kullanır |
+| **Your own command** | Yalnızca "Other" seçiliyse kullanılır. Komut metni standart girdiden alır, cevabı yazdırır | WordUp listesinde olmayan programlar için |
 | **First rewrite** | Kısayola bastığınızda gelen ilk stil | En çok yapay zekâya yazıyorsanız **AI prompt** seçin |
 | **Write in** | Sonucun dili. Metin başka bir dildeyse çevrilir | "Same as the original" hiç çevirmez, Grammar stili de çevirmez |
 | **How to rewrite** | Normal, Shorter, Formal ve Friendlier için temel talimat | Kendi kurallarınızı ekleyin, örneğin "Ünlem işareti kullanma" |
@@ -75,15 +75,48 @@ Bir düğmenin kısayolunu görmek için üzerine gelin. Esc, kopyalamadan kapat
 
 ## Hangi abonelikler çalışır?
 
-ChatGPT, Claude (ücretli planlar), Google AI (Gemini), Gemini Code Assist, GitHub Copilot ve Cursor. Her birine
-üreticisinin kendi ücretsiz komut satırı aracıyla ulaşılır, kurulum bunu yüklemeyi önerir. Bunların dışında
-kendi komutunuzu da kullanabilirsiniz, örneğin `ollama run llama3.2`.
+ChatGPT, Claude (ücretli planlar), Google AI (Gemini), Gemini Code Assist, GitHub Copilot, Cursor, Grok (SuperGrok,
+X Premium+), Kimi ve Mistral (Vibe, eski adıyla Le Chat). Her birine üreticisinin kendi ücretsiz komut satırı aracıyla
+ulaşılır, kurulum bunu yüklemeyi önerir. Bunların dışında kendi bilgisayarınızdaki bir modeli (aşağıya bakın) veya
+kendi komutunuzu kullanabilirsiniz.
+
+**DeepSeek**'in giriş yapılabilecek bir aboneliği yok. API'si kullandıkça ödenir ve anahtar ister, WordUp ise anahtarlarla
+çalışmaz. Bunun yerine küçük açık modellerinden birini kendi bilgisayarınızda çalıştırabilirsiniz, örneğin `deepseek-r1:8b`.
 
 Kullanım, planınızın limitlerinden düşer ve her üreticinin kendi koşulları geçerlidir.
 
+## Kendi bilgisayarınızdaki bir modeli kullanma
+
+Yerel model ücretsizdir, internetsiz çalışır ve metniniz bilgisayarınızdan çıkmaz. Sonuçlar genellikle büyük çevrimiçi
+yapay zekâlar kadar iyi olmaz, hız da bilgisayarınıza bağlıdır. WordUp bunun için [Ollama](https://ollama.com) kullanır:
+açık modelleri indirip çalıştıran ücretsiz bir uygulama.
+
+1. Ayarlarda **Local model (Ollama)** seçip **Save and sign in**'e basın. Hesap gerekmez. Açılan terminal penceresi önce
+   Ollama'yı kurmayı, sonra ilk modeli indirmeyi önerir.
+2. **Retry**'a veya kısayolunuza basın. Model yükleneceği için ilk yazım yavaştır. Sonra 30 dakika hazır bekler.
+
+Başka modeller denemek için terminalde indirin, sonra ayarlarda **Model** altından seçin:
+
+```
+ollama pull gemma4:12b
+```
+
+| Bilgisayarınızın belleği | Deneyin | İndirme |
+|---|---|---|
+| 8 GB | `qwen3.5:4b` | 3-4 GB |
+| 16 GB | `gemma4` | 7-10 GB |
+| 24 GB ve üzeri | `gemma4:12b` | 8 GB |
+
+Kabaca, indirme boyutu belleğinizin yarısını geçmeyen bir model seçin. `ollama list` elinizdekileri gösterir,
+`ollama rm <ad>` siler. WordUp adında "cloud" geçenleri listelemez, çünkü onlar Ollama'nın sunucularında çalışır.
+
+**LM Studio veya llama.cpp gibi başka bir program mı?** **Other (your own command)** seçip metni standart girdiden okuyan ve
+yalnızca cevabı yazdıran bir komut girin.
+
 ## Gizlilik
 
-Metniniz yalnızca seçtiğiniz yapay zekâya gider. WordUp'ın sunucusu yoktur, hiçbir veri toplamaz ve şifrenizi
+Metniniz yalnızca seçtiğiniz yapay zekâya gider. Yerel modelde bilgisayarınızdan çıkmaz. Grok ve Kimi araçları
+bilgisayarınızda kendi geçmişlerini tutar (`~/.grok/sessions`, `~/.kimi-code`). WordUp'ın sunucusu yoktur, hiçbir veri toplamaz ve şifrenizi
 görmez. Gizli metinlerde kullanmadan önce şirketinizin kurallarına bakın.
 
 ## Kaldırma

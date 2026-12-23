@@ -30,6 +30,7 @@ An update replaces only `app`. The settings are small text files with the same n
 - **Add an AI:** add a line to `shared/providers.tsv`. Then say how to run it without letting it use tools:
   `ask` in `unix/lib/providers.sh` and `Arguments` in `windows/src/Tools.cs`. List its models in
   `unix/lib/models.sh` and `RefreshModels`.
+- **Change the pencil:** it is `shared/icons/pencil.pdf` on macOS and `pencil-symbolic.svg` on Linux and Windows.
 - **Add a platform for macOS or Linux code:** make a folder with a `platform.sh` that defines `read_selection`,
   `read_clipboard`, `write_clipboard`, `ui`, `plain_dialog` and `open_connect`, and an `install.sh` that defines
   `platform_check`, `platform_migrate`, `platform_install`, `platform_uninstall` and `platform_done`.

@@ -115,12 +115,19 @@ function withKey(button, key, tip) {
   return button;
 }
 
-// A standard macOS symbol, or a character on systems older than macOS 11.
+// A standard macOS symbol, a drawing from shared/icons (a name with a dot),
+// or a character on systems older than macOS 11.
 function addIcon(win, symbol, fallback, tag, x, y, w, h, key, tip) {
   const b = addButton(win, '', tag, x, y, w, h, '');
   let image = null;
   try {
-    image = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(symbol), $(tip));
+    if (/\.pdf$/.test(symbol)) {
+      image = $.NSImage.alloc.initWithContentsOfFile($(env('WORDUP_APP') + '/shared/icons/' + symbol));
+      image.setTemplate(true);                   // takes the color of the button, in light and dark
+      image.setAccessibilityDescription($(tip));
+    } else {
+      image = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(symbol), $(tip));
+    }
   } catch (e) { /* older macOS */ }
   if (image && !image.isNil()) {
     b.setImage(image);
@@ -278,7 +285,7 @@ function showResult(name, at, versions) {
 
   const old = addLabel(win, '', 18, h - 50, w - 68, 16);
   old.cell.setLineBreakMode(4);                  // cut long text with ...
-  addIcon(win, 'pencil', '\u270E\uFE0E', EDIT, w - 42, h - 54, 24, 22, 'e', 'Edit the original text').setBordered(false);
+  addIcon(win, 'pencil.pdf', '\u270E\uFE0E', EDIT, w - 42, h - 54, 24, 22, 'e', 'Edit the original text').setBordered(false);
   const view = addText(win, versions[at - 1].text, 15, 92, w - 30, th, false);
 
   let x = 20;

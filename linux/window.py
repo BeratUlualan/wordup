@@ -7,7 +7,7 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 SHARED = os.path.join(os.environ["WORDUP_APP"], "shared")
 
@@ -61,7 +61,13 @@ class Window(Gtk.Window):
         self.destroy()
 
     def button(self, label, action, key=None, tip="", icon=None, flat=False, default=False):
-        b = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.BUTTON) if icon else Gtk.Button(label=label)
+        b = Gtk.Button() if icon else Gtk.Button(label=label)
+        if icon and icon.endswith(".svg"):      # a drawing of our own. "-symbolic" gives it the text color
+            file = Gio.File.new_for_path(os.path.join(SHARED, "icons", icon))
+            b.set_image(Gtk.Image.new_from_gicon(Gio.FileIcon.new(file), Gtk.IconSize.BUTTON))
+            b.set_always_show_image(True)
+        elif icon:
+            b = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
         b.connect("clicked", lambda *_: action())
         if flat:
             b.set_relief(Gtk.ReliefStyle.NONE)
@@ -156,7 +162,7 @@ def result(name, at, versions):
     original.set_ellipsize(Pango.EllipsizeMode.END)
     original.set_max_width_chars(40)
     pencil = win.button("", lambda: end("Edit"), "<Control>e", "Edit the original text",
-                        icon="document-edit-symbolic", flat=True)
+                        icon="pencil-symbolic.svg", flat=True)
     win.row(original, right=[pencil], stretch=original)
     scroll, view = text_area("", False)
     win.box.pack_start(scroll, True, True, 0)

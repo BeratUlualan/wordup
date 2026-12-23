@@ -22,9 +22,9 @@ $input
 </text>" 2>"$DIR/last-error.txt")"
   status=$?
   if [ $status -ne 0 ] || [ -z "$out" ]; then
-    [ $status -ne 142 ] || out="It took longer than 90 seconds."
+    [ $status -ne 142 ] || out="It took too long, so WordUp stopped waiting."
     printf '%s\n' "${out:-$(tail -c 400 "$DIR/last-error.txt")}"
-    [ -z "$cmd" ] || echo "If you aren't signed in to $(field "$id" 2), press Sign in."
+    [ -z "$cmd" ] || [ "$id" = ollama ] || echo "If you aren't signed in to $(field "$id" 2), press Sign in."
     return 1
   fi
   printf '%s\n' "$out"

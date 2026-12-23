@@ -11,6 +11,10 @@ list_models() {
     gemini) limit gemini --list-models | sed -nE '/^[a-z]/p' | sed -nE "$first" ;;
     copilot) echo auto; limit copilot help config | sed -n '/^ *`model`/,/^ *$/p' | sed -nE 's/^ *- "([^"]+)".*/\1/p' ;;
     cursor) limit cursor-agent --list-models | sed -nE "$first" | grep -E 'auto|[0-9]' ;;
+    grok) limit grok models | sed -nE 's/^ *[*-] +([^ ]+).*/\1/p' ;;
+    kimi) limit kimi provider list --json | perl -MJSON::PP -0777 -ne 'print "$_\n" for sort keys %{decode_json($_)->{models}}' ;;
+    # Names with "cloud" run on Ollama's servers, not here.
+    ollama) limit ollama list | sed 1d | cut -d' ' -f1 | cut -f1 | grep -vE 'cloud|embed' ;;
   esac </dev/null 2>/dev/null
 }
 

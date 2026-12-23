@@ -65,7 +65,7 @@ Point at a button to see its keyboard shortcut. Esc closes the popup without cop
 |---|---|---|
 | **AI subscription** | The AI that rewrites your text. "Not connected" means that its tool isn't installed yet | Choose one and press **Save and sign in** |
 | **Model** | Which of that AI's models to use. Each AI keeps its own choice | Default lets the AI decide. A smaller model is often faster |
-| **Your own command** | Used only when the AI is "Other". The command gets the text on standard input and prints the answer | `ollama run llama3.2` uses a model on your own computer |
+| **Your own command** | Used only when the AI is "Other". The command gets the text on standard input and prints the answer | For programs that WordUp doesn't list |
 | **First rewrite** | The style you get when you press the shortcut | Pick **AI prompt** if you mostly write to an AI assistant |
 | **Write in** | The language of the result. If your text is in another language, it is translated | "Same as the original" never translates, and neither does the Grammar style |
 | **How to rewrite** | The basic instructions for Normal, Shorter, Formal and Friendlier | Add your own rules, such as "Use British spelling" or "Never use exclamation marks" |
@@ -85,13 +85,48 @@ Each AI is reached through its maker's own free command-line tool, which the ins
 | Gemini Code Assist (company license) | Gemini CLI |
 | GitHub Copilot | Copilot CLI |
 | Cursor | Cursor CLI |
-| Anything else | a command of your own, such as `ollama run llama3.2` |
+| Grok (SuperGrok, X Premium+) | Grok Build |
+| Kimi | Kimi Code |
+| Mistral (Vibe, formerly Le Chat) | Vibe |
+| None: a model on your own computer | Ollama, see below |
+| Anything else | a command of your own |
+
+**DeepSeek** has no subscription to sign in with. Its API is paid per use and needs a key, which WordUp doesn't handle.
+You can run one of its smaller open models on your own computer instead, such as `deepseek-r1:8b`.
 
 Rewrites count toward your plan's usage limits, and each maker's terms apply.
 
+## Use a model on your own computer
+
+A local model is free, works without internet, and your text never leaves your computer. The rewrites are usually not as
+good as those of a large online AI, and the speed depends on your computer. WordUp uses [Ollama](https://ollama.com),
+a free app that downloads and runs open models.
+
+1. In the settings, choose **Local model (Ollama)** and press **Save and sign in**. There is no account. A terminal
+   window offers to install Ollama and then to download a first model.
+2. Press **Retry** or your shortcut. The first rewrite is slow, because the model has to load. It then stays ready for 30 minutes.
+
+To try other models, download them in a terminal and pick one under **Model** in the settings:
+
+```
+ollama pull gemma4:12b
+```
+
+| Your computer's memory | Try | Download |
+|---|---|---|
+| 8 GB | `qwen3.5:4b` | 3 to 4 GB |
+| 16 GB | `gemma4` | 7 to 10 GB |
+| 24 GB or more | `gemma4:12b` | 8 GB |
+
+As a rule, pick a model whose download is at most about half of your memory. `ollama list` shows what you have, and
+`ollama rm <name>` deletes one. WordUp leaves out names with "cloud", since those run on Ollama's servers.
+
+**Another program, such as LM Studio or llama.cpp?** Choose **Other (your own command)** and type a command that reads the
+text from standard input and prints only the answer.
+
 ## Privacy
 
-The text you rewrite goes to the AI you chose and nowhere else. WordUp has no server and collects nothing.
+The text you rewrite goes to the AI you chose and nowhere else. With a local model, it stays on your computer. WordUp has no server and collects nothing. The tools of Grok and Kimi keep a history of their own on your computer (`~/.grok/sessions`, `~/.kimi-code`).
 It never sees your password. Follow your company's rules before you use it on confidential text.
 
 ## Remove

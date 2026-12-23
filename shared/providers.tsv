@@ -5,4 +5,8 @@ antigravity	Google AI (Gemini)	agy	agy	curl -fsSL https://antigravity.google/cli
 gemini	Gemini Code Assist (company license)	gemini	gemini	npm install -g @google/gemini-cli	npm install -g @google/gemini-cli	When you are signed in and see a prompt, type /quit and press Enter to come back here.
 copilot	GitHub Copilot	copilot	copilot login	curl -fsSL https://gh.io/copilot-install | bash	winget install GitHub.Copilot	-
 cursor	Cursor	cursor-agent	cursor-agent login	curl -fsS https://cursor.com/install | bash	irm 'https://cursor.com/install?win32=true' | iex	-
+grok	Grok	grok	grok login	curl -fsSL https://x.ai/cli/install.sh | bash	irm https://x.ai/cli/install.ps1 | iex	The page may say Grok Build. That is the maker's tool: it uses the same account and plan.
+kimi	Kimi	kimi	kimi login	curl -fsSL https://code.kimi.ai/kimi-code/install.sh | bash	irm https://code.kimi.ai/kimi-code/install.ps1 | iex	Open the link that appears here and enter the code. On Windows, Kimi also needs Git for Windows.
+mistral	Mistral (Vibe, Le Chat)	vibe	vibe --setup	curl -LsSf https://mistral.ai/vibe/install.sh | bash	irm https://astral.sh/uv/install.ps1 | iex; & "$env:USERPROFILE\.local\bin\uv.exe" tool install --python 3.14 mistral-vibe	Choose Launch browser to use your plan.
+ollama	Local model (Ollama)	ollama	-	curl -fsSL https://ollama.com/install.sh | sh	irm https://ollama.com/install.ps1 | iex	-
 custom	Other (your own command)	-	-	-	-	-

@@ -64,7 +64,7 @@ echo "$choice" > "$DIR/provider.txt"
 
 if [ "$choice" = custom ] && [ ! -s "$DIR/custom.txt" ]; then
   echo "Type the command to run. It gets the prompt on stdin and as \"\$1\"."
-  echo "Example for a model on your own computer: ollama run llama3.2"
+  echo "It should print only the answer."
   printf "Command: "
   read -r command || command=""
   printf '%s\n' "$command" > "$DIR/custom.txt"

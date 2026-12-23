@@ -34,7 +34,7 @@ SECONDS_ALLOWED=90
 limit() { perl -e 'alarm shift; exec @ARGV or exit 127' "$SECONDS_ALLOWED" "$@"; }
 
 ask() {   # ask <provider> <instructions> <text>
-  local model prompt
+  local model prompt answer
   model="$(cat "$DIR/models/$1.txt" 2>/dev/null)"
   prompt="$2
 
@@ -55,6 +55,27 @@ $3"
         --disable-builtin-mcps --no-color ${model:+--model "$model"} </dev/null ;;
     cursor)
       limit cursor-agent -p --mode ask --trust --output-format text ${model:+--model "$model"} "$prompt" </dev/null ;;
+    grok)
+      # --tools must name a real tool, or all stay available. So allow one and remove it again.
+      printf '%s\n' "$prompt" | limit grok -p --verbatim --system-prompt-override "$(cat "$APP/shared/system.txt")" \
+        --tools todo_write --disallowed-tools todo_write,search_tool,use_tool --deny '*' \
+        --no-memory --no-subagents --no-plan --disable-web-search ${model:+--model "$model"} ;;
+    kimi)
+      # The agent file has no tools. Kimi puts a bullet before its answer and indents the rest.
+      answer="$(printf '%s\n' "$prompt" | limit kimi -p --stdin --agent-file "$APP/shared/kimi-agent.md" \
+        ${model:+--model "$model"})" || return $?
+      printf '%s\n' "$answer" | sed -E 's/^(• |  )//' ;;
+    mistral)
+      # Nobody is there to approve a tool, so with "ask" every command is refused.
+      printf '%s\n' "$prompt" | VIBE_SESSION_LOGGING='{"enabled":false}' limit vibe -p --approval-policy ask \
+        --enabled-tools none --system-prompt-file "$APP/shared/system.txt" ${model:+--model "$model"} ;;
+    ollama)
+      [ -n "$model" ] || model="$(SECONDS_ALLOWED=20; list_models ollama | head -n 1)"
+      [ -n "$model" ] || { echo "Ollama isn't running, or has no model yet. Open Ollama, then press Sign in to download one."; return 1; }
+      # Loading a model takes time, so keep it ready for a while.
+      SECONDS_ALLOWED=300
+      printf '%s\n' "$prompt" |
+        limit ollama run "$model" --think=false --hidethinking --nowordwrap --keepalive 30m ;;
     custom)
       # The command gets the prompt on stdin and as "$1".
       printf '%s\n' "$prompt" | limit bash -c "$(cat "$DIR/custom.txt" 2>/dev/null)" rewrite "$prompt" ;;

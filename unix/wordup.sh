@@ -10,10 +10,10 @@
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="${WORDUP_DIR:-$HOME/.wordup}"
 export WORDUP_APP="$APP" WORDUP_DIR="$DIR"
-PATH="$(cat "$DIR/path.txt" 2>/dev/null):$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+PATH="$(cat "$DIR/path.txt" 2>/dev/null):$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$HOME/.grok/bin:$HOME/.kimi-code/bin"
 export PATH
 # Use the subscription sign-in, not an API key that would be billed separately.
-unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY CODEX_API_KEY CURSOR_API_KEY
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY CODEX_API_KEY CURSOR_API_KEY XAI_API_KEY MISTRAL_API_KEY KIMI_API_KEY MOONSHOT_API_KEY
 
 for part in providers models styles rewrite connect popup; do
   # shellcheck source=/dev/null

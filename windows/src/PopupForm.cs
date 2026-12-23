@@ -39,7 +39,7 @@ namespace WordUp
             original.AutoEllipsis = true;
             original.Size = new Size(TextWidth - 40, Font.Height + 4);
 
-            pencil = Ui.Icon("\uE70F", "Edit", Edit, tips, "Edit the original text  (Ctrl+E)");
+            pencil = Ui.Drawing("pencil-symbolic.svg", Edit, tips, "Edit the original text  (Ctrl+E)");
             previous = Ui.Icon("\uE76B", "<", () => Move(-1), tips, "Earlier version  (Ctrl+[)");
             next = Ui.Icon("\uE76C", ">", () => Move(1), tips, "Later version  (Ctrl+])");
             retry = Ui.Button("Retry", Retry, tips, "Same style, different wording  (Ctrl+R)");

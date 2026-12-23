@@ -29,7 +29,8 @@ namespace WordUp
             {
                 Path.Combine(home, ".local", "bin"), Path.Combine(roaming, "npm"),
                 Path.Combine(local, "agy", "bin"), Path.Combine(local, "cursor-agent"),
-                Path.Combine(local, "Microsoft", "WinGet", "Links")
+                Path.Combine(home, ".grok", "bin"), Path.Combine(home, ".kimi-code", "bin"),
+                Path.Combine(local, "Programs", "Ollama"), Path.Combine(local, "Microsoft", "WinGet", "Links")
             }).Where(f => f.Trim() != "").Select(f => Environment.ExpandEnvironmentVariables(f.Trim().Trim('"')));
         }
 
@@ -80,6 +81,25 @@ namespace WordUp
                 case "cursor":
                     a.AddRange(new[] { "-p", "--mode", "ask", "--trust", "--output-format", "text" });
                     break;
+                case "grok":
+                    // --tools must name a real tool, or all stay available. So allow one and remove it again.
+                    a.AddRange(new[] { "-p", "--verbatim", "--system-prompt-override", Shared.Text("system.txt"),
+                        "--tools", "todo_write", "--disallowed-tools", "todo_write,search_tool,use_tool", "--deny", "*",
+                        "--no-memory", "--no-subagents", "--no-plan", "--disable-web-search" });
+                    break;
+                case "kimi":          // the agent file has no tools
+                    a.AddRange(new[] { "-p", "--stdin", "--agent-file", Path.Combine(Shared.Folder, "kimi-agent.md") });
+                    break;
+                case "mistral":       // nobody is there to approve a tool, so with "ask" every command is refused
+                    a.AddRange(new[] { "-p", "--approval-policy", "ask", "--enabled-tools", "none",
+                        "--system-prompt-file", Path.Combine(Shared.Folder, "system.txt") });
+                    break;
+                case "ollama":
+                    if (model == "") model = LocalModels().FirstOrDefault();
+                    if (model == null) throw new Exception("Ollama isn't running, or has no model yet. Open Ollama, then press Sign in to download one.");
+                    a.AddRange(new[] { "run", model, "--think=false", "--hidethinking", "--nowordwrap", "--keepalive", "30m" });
+                    model = "";
+                    break;
             }
             if (model != "" && p.Id != "custom") a.AddRange(new[] { "--model", model });
             if (p.Id == "codex") a.Add("-");
@@ -101,11 +121,15 @@ namespace WordUp
             if (!Installed(p)) throw new Exception(p.Name + " isn't connected yet. Press Sign in to connect it.");
             try
             {
-                return Run(Find(p.Command), string.Join(" ", Arguments(p).Select(Quote)), prompt, 90, cancel);
+                // A model on this computer has to load first.
+                string answer = Run(Find(p.Command), string.Join(" ", Arguments(p).Select(Quote)), prompt, p.Id == "ollama" ? 300 : 90, cancel);
+                // Kimi puts a bullet before its answer and indents the rest.
+                return p.Id == "kimi" ? Regex.Replace(answer, "^(\u2022 |  )", "", RegexOptions.Multiline) : answer;
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception e)
             {
+                if (p.Id == "ollama") throw;
                 throw new Exception(e.Message + "\nIf you aren't signed in to " + p.Name + ", press Sign in.");
             }
         }
@@ -127,8 +151,10 @@ namespace WordUp
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
             };
             // Use the subscription sign-in, not an API key that would be billed separately.
-            foreach (string key in new[] { "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "CURSOR_API_KEY" })
+            foreach (string key in new[] { "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "CURSOR_API_KEY",
+                "XAI_API_KEY", "MISTRAL_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY" })
                 info.EnvironmentVariables.Remove(key);
+            info.EnvironmentVariables["VIBE_SESSION_LOGGING"] = "{\"enabled\":false}";
 
             using (Process process = Process.Start(info))
             {
@@ -177,6 +203,19 @@ namespace WordUp
             catch (Exception) { }         // it has just ended
         }
 
+        // Names with "cloud" run on Ollama's servers, not here.
+        static IEnumerable<string> LocalModels()
+        {
+            string tool = Find("ollama");
+            if (tool == null) return new string[0];
+            try
+            {
+                return Run(tool, "list", "", 20, CancellationToken.None).Split('\n').Skip(1)
+                    .Select(l => Regex.Match(l, @"^\S+").Value).Where(m => m != "" && !Regex.IsMatch(m, "cloud|embed")).ToList();
+            }
+            catch (Exception) { return new string[0]; }
+        }
+
         /// <summary>Asks a tool which models it offers, and keeps the list for the settings window.</summary>
         public static void RefreshModels(Provider p)
         {
@@ -199,6 +238,14 @@ namespace WordUp
                     case "antigravity": models.AddRange(first(ask("models")).Where(m => Regex.IsMatch(m, "auto|[0-9]"))); break;
                     case "gemini": models.AddRange(first(ask("--list-models")).Where(m => Regex.IsMatch(m, "auto|[0-9]"))); break;
                     case "cursor": models.AddRange(first(ask("--list-models")).Where(m => Regex.IsMatch(m, "auto|[0-9]"))); break;
+                    case "grok":
+                        models.AddRange(Regex.Matches(ask("models"), @"^ *[*-] +(\S+)", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[1].Value));
+                        break;
+                    case "kimi":      // "models": { "<name>": { ... at the second level of the JSON
+                        Match list = Regex.Match(ask("provider list --json"), "\n  \"models\": \\{(.*)\n  \\}", RegexOptions.Singleline);
+                        models.AddRange(Regex.Matches(list.Groups[1].Value, "^    \"([^\"]+)\": \\{", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[1].Value));
+                        break;
+                    case "ollama": models.AddRange(LocalModels()); break;
                     case "copilot":
                         models.Add("auto");
                         Match block = Regex.Match(ask("help config"), "`model`.*?\n\\s*\n", RegexOptions.Singleline);

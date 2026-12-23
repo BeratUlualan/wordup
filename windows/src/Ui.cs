@@ -1,5 +1,9 @@
 using System;
 using System.Drawing;
+using System.Text.RegularExpressions;
+using System.IO;
+using System.Globalization;
+using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Linq;
 using System.Windows.Forms;
@@ -49,6 +53,32 @@ namespace WordUp
             tips.SetToolTip(b, tip);
             return b;
         }
+
+        /// <summary>A button with a drawing from shared/icons: one path of straight lines, 16 by 16.</summary>
+        public static Button Drawing(string file, Action click, ToolTip tips, string tip)
+        {
+            Button b = Icon("", "", click, tips, tip);
+            string d = Regex.Match(Shared.Text(Path.Combine("icons", file)), " d=\"([^\"]+)\"").Groups[1].Value;
+            PointF[][] shapes = d.Split(new[] { 'Z' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => Regex.Matches(s, @"([\d.]+) ([\d.]+)").Cast<Match>()
+                    .Select(m => new PointF(Number(m.Groups[1].Value), Number(m.Groups[2].Value))).ToArray())
+                .Where(s => s.Length > 2).ToArray();
+            b.Paint += (o, e) =>
+            {
+                float scale = b.Font.Height / 16f * 1.1f;
+                using (var path = new GraphicsPath(FillMode.Alternate))
+                using (var brush = new SolidBrush(b.Enabled ? b.ForeColor : SystemColors.GrayText))
+                {
+                    foreach (PointF[] shape in shapes) path.AddPolygon(shape);
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    e.Graphics.TranslateTransform((b.Width - 16 * scale) / 2, (b.Height - 16 * scale) / 2);
+                    e.Graphics.ScaleTransform(scale, scale);
+                    e.Graphics.FillPath(brush, path);
+                }
+            };
+            return b;
+        }
+        static float Number(string text) { return float.Parse(text, CultureInfo.InvariantCulture); }
 
         /// <summary>Marks the main button, or the style on screen, with the accent color.</summary>
         public static void Highlight(Button b, bool on)

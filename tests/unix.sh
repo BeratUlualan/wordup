@@ -81,6 +81,27 @@ is "lists the models" "$(tr '\n' ' ' < "$WORDUP_DIR/model-lists/codex.txt")" "on
 is "keeps the original language by default" "$(head -n 1 "$ROOT/shared/languages.txt")" "Same as the original"
 is "lists the AIs" "$(wordup providers | sed -n 2p)" "codex|ChatGPT|1"
 
+# The other AIs: each gets the prompt, and none may get a tool. The stand-ins fail without the arguments that turn tools off.
+stand_in() {   # stand_in <command> <argument it needs> <what it does>
+  printf '#!/bin/bash\ncase " $* " in *" %s "*) ;; *) echo "tools are on"; exit; esac\n%s\n' "$2" "$3" > "$HOME/.local/bin/$1"
+  chmod +x "$HOME/.local/bin/$1"
+}
+line='$(tail -n 2 | head -n 1)'
+stand_in grok "--disallowed-tools todo_write,search_tool,use_tool --deny" "echo \"grok $line\""
+stand_in kimi "--agent-file $ROOT/shared/kimi-agent.md" "echo \"• kimi $line\"; echo; echo '  second line'"
+stand_in vibe "--approval-policy ask --enabled-tools none" "echo \"mistral $line\""
+cat > "$HOME/.local/bin/ollama" <<'OLLAMA'
+#!/bin/bash
+if [ "$1" = list ]; then printf 'NAME  ID  SIZE\nbig:cloud  a  -\nsmall:4b  b  3 GB\n'; else echo "$2 $(tail -n 2 | head -n 1)"; fi
+OLLAMA
+chmod +x "$HOME/.local/bin/ollama"
+for id in grok kimi mistral ollama; do
+  echo $id > "$WORDUP_DIR/provider.txt"
+  case $id in kimi) expected="$(printf 'kimi hi\n\nsecond line')" ;; ollama) expected="small:4b hi" ;; *) expected="$id hi" ;; esac
+  is "$id rewrites without tools" "$(echo hi | wordup print)" "$expected"
+done
+echo codex > "$WORDUP_DIR/provider.txt"
+
 echo "my text" > "$T/selection"
 popup selection "Copy 1"
 is "copies" "$(cat "$T/clipboard")" "v1 of my text"

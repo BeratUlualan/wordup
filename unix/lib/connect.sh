@@ -2,6 +2,25 @@
 # shellcheck shell=bash
 # Installs the chosen AI's tool, after asking, and signs in. Runs in a terminal.
 
+# A model on this computer needs no sign-in, but it has to be downloaded once.
+STARTER_MODEL=gemma4
+get_local_model() {
+  local answer
+  if ! ollama list >/dev/null 2>&1; then
+    # Installed but not running. On Linux it is a service, on a Mac it is an app.
+    if [ "$(uname)" = Darwin ]; then open -a Ollama; else (ollama serve >/dev/null 2>&1 &); fi
+    for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 2; ollama list >/dev/null 2>&1 && break; done
+  fi
+  if [ -z "$(list_models ollama)" ]; then
+    echo "Ollama needs a model. \"$STARTER_MODEL\" is a good start for a computer with 16 GB of memory (download: 7 to 10 GB)."
+    printf "Download it now? [y/N] "
+    read -r answer || answer=""
+    case "$answer" in y|Y|yes|Yes) ;; *) echo "To get another one:  ollama pull <name>   (see ollama.com/library)"; return 1 ;; esac
+    ollama pull "$STARTER_MODEL" || return 1
+  fi
+  (refresh_models ollama)
+}
+
 connect() {
   local id name cmd login install answer
   id="$(current_provider)"
@@ -9,7 +28,7 @@ connect() {
   install="$(field "$id" 5)"
   [ -n "$cmd" ] || { echo "Your own command has no sign-in here. Set it up yourself."; return 1; }
   if ! installed "$id"; then
-    echo "To use your $name subscription, this computer needs the maker's own free tool, \"$cmd\"."
+    echo "To use $name, this computer needs the maker's own free tool, \"$cmd\"."
     echo "It installs with the maker's command:  $install"
     printf "Install it now? [y/N] "
     read -r answer || answer=""
@@ -18,6 +37,7 @@ connect() {
     hash -r
     installed "$id" || { echo "Installed, but \"$cmd\" wasn't found. Open a new Terminal window and run the WordUp installer again."; return 1; }
   fi
+  if [ "$id" = ollama ]; then get_local_model; return; fi
   echo "Your browser will open. Sign in with your normal $name account."
   field "$id" 7; echo
   cd "$DIR/empty" || return 1
