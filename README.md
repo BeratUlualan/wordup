@@ -59,7 +59,7 @@ Point at a button to see its keyboard shortcut. Esc closes the popup without cop
 
 ## Settings
 
-<img src="docs/settings.png" width="480" alt="The settings window">
+<img src="docs/settings.png" width="480" alt="The settings window"> 
 
 | Setting | What it does | Tip |
 |---|---|---|
