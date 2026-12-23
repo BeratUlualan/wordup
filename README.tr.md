@@ -8,6 +8,8 @@ sahip olduğunuz yapay zekâ aboneliğini kullanır, API anahtarı gerekmez.
 <img src="docs/popup.png" width="520" alt="WordUp penceresi">
 
 - **Altı stil:** Normal, Shorter (kısa), Formal (resmî), Friendlier (samimi), Grammar (yalnızca dil bilgisi) ve AI prompt (kaba bir isteği yapay zekâ için net bir talimata çevirir)
+- **Kendi stilleriniz:** talimatınızı bir adla kaydedin, kendi düğmesi olsun
+- **Neyin değiştiğini gösterir:** yeni kelimeler vurgulanır, çıkarılanların üstü çizilir
 - **Çeviri:** kendi dilinizde yazın, sonucu başka bir dilde alın
 - **Yeniden deneme:** Retry farklı bir versiyon verir, oklar öncekileri geri getirir
 - **Metniniz değişmez:** yeni halini siz yapıştırana kadar aynı kalır
@@ -27,7 +29,12 @@ irm https://raw.githubusercontent.com/BeratUlualan/wordup/main/install.ps1 | iex
 ```
 
 Kurulum hangi yapay zekâyı kullandığınızı sorar, tarayıcıdan giriş yapmanıza yardım eder ve bir deneme yapar.
-**Güncellemek** için aynı komutu tekrar çalıştırın. Ayarlarınız korunur.
+**Güncellemek** için aynı komutu tekrar çalıştırın. Ayarlarınız korunur, yeni sürüm bilgisayarınızda çalışmıyorsa hiçbir
+şey değişmez. Güncellemeden önceki sürüme dönmek için komutu `| bash -s rollback` ile bitirin. Windows'ta:
+
+```
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BeratUlualan/wordup/main/install.ps1))) rollback
+```
 
 ## Kullanım
 
@@ -47,7 +54,9 @@ ayarlarınıza ekleyeceğiniz iki komutu gösterir.
 | Düğme | Ne yapar? |
 |---|---|
 | Normal, Shorter, Formal, Friendlier, Grammar, AI prompt | Orijinal metninizi o stille yeniden yazar. Renkli olan, ekrandaki stildir |
+| Kendi stilleriniz | Aynısını sizin talimatınızla yapar. Diğer stillerin altındadır |
 | Kalem | Orijinal metni değiştirip yeniden yazdırır |
+| Changes | Eklenen ve çıkarılan yerleri işaretler. Tekrar basana kadar açık kalır. **Copy** her zaman temiz metni kopyalar |
 | Retry | Aynı stilde farklı bir versiyon verir |
 | Oklar | Bütün versiyonlar arasında gezdirir |
 | Copy | Ekrandaki versiyonu kopyalar ve pencereyi kapatır |
@@ -55,7 +64,14 @@ ayarlarınıza ekleyeceğiniz iki komutu gösterir.
 
 <img src="docs/edit.png" width="520" alt="Orijinal metni düzenleme">
 
+<img src="docs/changes.png" width="520" alt="İşaretlenmiş değişiklikler">
+
 Bir düğmenin kısayolunu görmek için üzerine gelin. Esc, kopyalamadan kapatır.
+
+### Yapay zekâ hata yapabilir
+
+Yeni metin bir ayrıntıyı değiştirebilir, bir şeyi atlayabilir veya yanlış bir şeyi kesinmiş gibi yazabilir. Göndermeden önce
+okuyun. **Changes** farkları hızlıca gösterir. İsimlere, sayılara, tarihlere ve çevirilere özellikle dikkat edin.
 
 ## Ayarlar
 
@@ -68,10 +84,14 @@ Bir düğmenin kısayolunu görmek için üzerine gelin. Esc, kopyalamadan kapat
 | **Your own command** | Yalnızca "Other" seçiliyse kullanılır. Komut metni standart girdiden alır, cevabı yazdırır | WordUp listesinde olmayan programlar için |
 | **First rewrite** | Kısayola bastığınızda gelen ilk stil | En çok yapay zekâya yazıyorsanız **AI prompt** seçin |
 | **Write in** | Sonucun dili. Metin başka bir dildeyse çevrilir | "Same as the original" hiç çevirmez, Grammar stili de çevirmez |
-| **How to rewrite** | Normal, Shorter, Formal ve Friendlier için temel talimat | Kendi kurallarınızı ekleyin, örneğin "Ünlem işareti kullanma" |
+| **How to rewrite in** | Talimatlar. İlk seçenek Normal, Shorter, Formal ve Friendlier için ortaktır | Kendi kurallarınızı ekleyin, örneğin "Ünlem işareti kullanma" |
 
 **Save** değişiklikleri kaydeder. Ekrandaki metin aynı kalır, farkı görmek için **Retry**'a basın.
 **Save and sign in** ayrıca seçilen yapay zekâ için girişi açar. **Cancel** hiçbir şeyi değiştirmez.
+
+**Kendi stilinizi yapmak için** **How to rewrite in** altında **New style...** seçin, bir ad verin (örneğin "Yönetici özeti") ve
+yapay zekânın ne yapacağını yazın. En fazla sekiz stil ekleyebilirsiniz. Kendi stiliniz ortak talimatın yerine geçer, bu yüzden
+gereken her şeyi yazın. **First rewrite** olarak da seçilebilir.
 
 ## Hangi abonelikler çalışır?
 
@@ -118,6 +138,11 @@ yalnızca cevabı yazdıran bir komut girin.
 Metniniz yalnızca seçtiğiniz yapay zekâya gider. Yerel modelde bilgisayarınızdan çıkmaz. Grok ve Kimi araçları
 bilgisayarınızda kendi geçmişlerini tutar (`~/.grok/sessions`, `~/.kimi-code`). WordUp'ın sunucusu yoktur, hiçbir veri toplamaz ve şifrenizi
 görmez. Gizli metinlerde kullanmadan önce şirketinizin kurallarına bakın.
+
+Yapay zekâlar kendi araçları olmadan çalışır, yani seçtiğiniz metin onlara dosyalarınızı okutamaz veya komut çalıştıramaz.
+[Bir test](tests/ai-tools.sh) bunu her hafta ChatGPT, Claude, Gemini Code Assist, Grok, Kimi ve Mistral'in gerçek programlarıyla
+dener. Antigravity, Copilot ve Cursor kendi güvenli ayarlarıyla başlatılır ama bu yolla denenemez. **Your own command** için böyle
+bir sınır yoktur: bilgisayarınızda sizin yapabildiğiniz her şeyi yapabilir.
 
 ## Kaldırma
 

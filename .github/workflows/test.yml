@@ -1,7 +1,9 @@
 name: Test
 on:
   push:
+    branches: ['**']      # release.yml tests the tags
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -13,6 +15,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 xclip wl-clipboard xvfb xdotool dbus-x11 shellcheck
       - run: shellcheck -S error install.sh unix/*.sh unix/lib/*.sh macos/*.sh linux/*.sh tests/*.sh
       - run: bash tests/unix.sh
+      - run: bash tests/changes.sh
       - run: xvfb-run -a dbus-run-session -- bash tests/linux.sh
   macos:
     runs-on: macos-latest
@@ -20,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: /bin/bash tests/unix.sh
+      - run: /bin/bash tests/changes.sh
       - run: /bin/bash tests/macos.sh
   windows:
     runs-on: windows-latest

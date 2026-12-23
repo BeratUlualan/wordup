@@ -1,0 +1,31 @@
+# Makes a release when a version tag is pushed:  git tag v1.1.0 && git push origin v1.1.0
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check that the tag and the VERSION file agree
+        run: '[ "$TAG" = "v$(cat VERSION)" ] || { echo "::error::The tag is $TAG, but VERSION says $(cat VERSION)."; exit 1; }'
+      - name: Pack
+        run: |
+          git archive --prefix=wordup/ -o wordup.tar.gz HEAD
+          git archive --prefix=wordup/ -o wordup.zip HEAD
+          sha256sum wordup.tar.gz wordup.zip > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish
+        run: gh release create "$TAG" wordup.tar.gz wordup.zip SHA256SUMS --title "WordUp ${TAG#v}" --generate-notes

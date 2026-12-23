@@ -17,8 +17,10 @@ namespace WordUp
         public static string Prompt(string text, string style, IEnumerable<Version> earlier)
         {
             var b = new StringBuilder();
-            if (style != "grammar" && style != "prompt") b.AppendLine(Settings.HowToRewrite);
-            if (style != "normal") b.AppendLine(Shared.Text("styles/" + style + ".txt"));
+            bool own = style.StartsWith("my-");
+            if (own) b.AppendLine(Settings.MyStyle(style));
+            else if (style != "grammar" && style != "prompt") b.AppendLine(Settings.HowToRewrite);
+            if (style != "normal" && !own) b.AppendLine(Shared.Text("styles/" + style + ".txt"));
             string language = Settings.Language;
             // Grammar only corrects, so it stays in the language of the text.
             if (language != "" && style != "grammar")
@@ -38,7 +40,14 @@ namespace WordUp
         public static string Rewrite(string text, string style, IEnumerable<Version> earlier, CancellationToken cancel)
         {
             if (text.Trim() == "") throw new System.Exception("There was no text to rewrite.");
-            return Tools.Ask(Prompt(text, style, earlier), cancel);
+            return WithEdgesOf(text, Tools.Ask(Prompt(text, style, earlier), cancel));
+        }
+
+        /// <summary>Spaces and line breaks around the text belong to the document it came from, so the result gets the same ones.</summary>
+        public static string WithEdgesOf(string original, string result)
+        {
+            string start = original.Substring(0, original.Length - original.TrimStart().Length);
+            return start + result.Trim() + original.Substring(original.TrimEnd().Length);
         }
     }
 }

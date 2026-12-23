@@ -2,6 +2,16 @@
 # shellcheck shell=bash
 # Rewrites $input in $style and prints the result, or a message and a failure.
 
+# Spaces and line breaks around the text belong to the document it came from, so the result gets the same ones.
+with_edges_of() {   # with_edges_of <original> <result>
+  local start end text="$2"
+  start="${1%%[![:space:]]*}"
+  end="${1##*[![:space:]]}"
+  text="${text#"${text%%[![:space:]]*}"}"
+  text="${text%"${text##*[![:space:]]}"}"
+  printf '%s%s%s' "$start" "$text" "$end"
+}
+
 rewrite() {
   local id cmd system out status
   [ -n "${input//[[:space:]]/}" ] || { echo "There was no text to rewrite."; return 1; }
@@ -27,5 +37,5 @@ $input
     [ -z "$cmd" ] || [ "$id" = ollama ] || echo "If you aren't signed in to $(field "$id" 2), press Sign in."
     return 1
   fi
-  printf '%s\n' "$out"
+  with_edges_of "$input" "$out"
 }

@@ -8,6 +8,8 @@ subscription you already have, so you need no API key.
 <img src="docs/popup.png" width="520" alt="The popup">
 
 - **Six styles:** Normal, Shorter, Formal, Friendlier, Grammar, and AI prompt, which turns a rough request into a clear one for an AI assistant
+- **Your own styles:** save your instructions under a name and get a button for them
+- **Shows what changed:** new words are highlighted and removed ones crossed out
 - **Translates:** write in your own language and get the result in another
 - **Try again:** Retry gives a different version, and the arrows bring back earlier ones
 - **Your text stays as it is** until you paste the new version
@@ -27,7 +29,12 @@ irm https://raw.githubusercontent.com/BeratUlualan/wordup/main/install.ps1 | iex
 ```
 
 The installer asks which AI you use, helps you sign in through your browser and tests a rewrite.
-Run the same command again to **update**. Your settings stay.
+Run the same command again to **update**. Your settings stay, and if the new version doesn't run on your computer,
+nothing changes. To go back to the version before an update, end the command with `| bash -s rollback`. On Windows, use:
+
+```
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BeratUlualan/wordup/main/install.ps1))) rollback
+```
 
 ## Use
 
@@ -47,7 +54,9 @@ prints two commands to add in your keyboard settings.
 | Button | What it does |
 |---|---|
 | Normal, Shorter, Formal, Friendlier, Grammar, AI prompt | Rewrites your original text in that style. The highlighted one is on screen |
+| Your own styles | The same, with your instructions. They are below the other styles |
 | Pencil | Changes your original text, then rewrites it |
+| Changes | Marks what is new and what was removed. It stays on until you press it again. **Copy** always copies the clean text |
 | Retry | Gives a different version in the same style |
 | Arrows | Move through all versions |
 | Copy | Copies the version on screen and closes the popup |
@@ -55,7 +64,14 @@ prints two commands to add in your keyboard settings.
 
 <img src="docs/edit.png" width="520" alt="Editing the original text">
 
+<img src="docs/changes.png" width="520" alt="The changes, marked">
+
 Point at a button to see its keyboard shortcut. Esc closes the popup without copying.
+
+### AI can make mistakes
+
+A rewrite can change a detail, leave something out or sound sure about something wrong. Read it before you send it.
+**Changes** shows quickly what is different. Take extra care with names, numbers, dates and translations.
 
 ## Settings
 
@@ -68,10 +84,14 @@ Point at a button to see its keyboard shortcut. Esc closes the popup without cop
 | **Your own command** | Used only when the AI is "Other". The command gets the text on standard input and prints the answer | For programs that WordUp doesn't list |
 | **First rewrite** | The style you get when you press the shortcut | Pick **AI prompt** if you mostly write to an AI assistant |
 | **Write in** | The language of the result. If your text is in another language, it is translated | "Same as the original" never translates, and neither does the Grammar style |
-| **How to rewrite** | The basic instructions for Normal, Shorter, Formal and Friendlier | Add your own rules, such as "Use British spelling" or "Never use exclamation marks" |
+| **How to rewrite in** | The instructions. The first choice is shared by Normal, Shorter, Formal and Friendlier | Add your own rules, such as "Use British spelling" or "Never use exclamation marks" |
 
 **Save** keeps your changes. The text on screen stays as it is, so press **Retry** to see the difference.
 **Save and sign in** also opens the sign-in for the chosen AI. **Cancel** changes nothing.
+
+**To make your own style,** choose **New style...** under **How to rewrite in**, give it a name such as "Executive summary",
+and write what the AI should do. You can have eight. A style of your own replaces the shared instructions, so include
+everything it needs. It can also be your **First rewrite**.
 
 ## Which subscriptions work
 
@@ -128,6 +148,11 @@ text from standard input and prints only the answer.
 
 The text you rewrite goes to the AI you chose and nowhere else. With a local model, it stays on your computer. WordUp has no server and collects nothing. The tools of Grok and Kimi keep a history of their own on your computer (`~/.grok/sessions`, `~/.kimi-code`).
 It never sees your password. Follow your company's rules before you use it on confidential text.
+
+The AIs run without their tools, so text that you select can't make them read your files or run commands.
+[A test](tests/ai-tools.sh) checks this every week with the real programs of ChatGPT, Claude, Gemini Code Assist, Grok, Kimi and
+Mistral. Antigravity, Copilot and Cursor are started with their own safe settings, but can't be tested this way.
+**Your own command** has no such limits: it can do anything that you can do on your computer.
 
 ## Remove
 

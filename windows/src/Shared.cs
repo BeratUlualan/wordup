@@ -30,6 +30,8 @@ namespace WordUp
         {
             Id = p[0], Name = p[1], Tip = p[2]
         }).ToList();
+        /// <summary>The line at the bottom of the popup, and where it leads.</summary>
+        public static readonly string[] Note = Text("note.txt").Split('\n');
         public static readonly string[] Languages = Text("languages.txt").Split('\n');
 
         public static string Text(string name)
@@ -84,7 +86,22 @@ namespace WordUp
         public static string Language { get { return Get("language.txt"); } }
         public static string FirstStyle
         {
-            get { string s = Get("first-style.txt"); return s == "" ? "normal" : s; }
+            get { string s = Get("first-style.txt"); return Styles.Any(x => x.Id == s) ? s : "normal"; }
+        }
+        /// <summary>Your own styles. Their ids start with "my-".</summary>
+        public static List<Style> MyStyles
+        {
+            get
+            {
+                return Get("styles.tsv").Split('\n').Where(l => l.Contains("\t")).Select(l => l.Split('\t'))
+                    .Select(s => new Style { Id = s[0], Name = s[1], Tip = "Your own style: " + s[1] }).ToList();
+            }
+        }
+        public static List<Style> Styles { get { return Shared.Styles.Concat(MyStyles).ToList(); } }
+        public static string MyStyle(string id)
+        {
+            string text = Get(Path.Combine("styles", id + ".txt"));
+            return text == "" ? HowToRewrite : text;
         }
         public static string HowToRewrite
         {

@@ -1,0 +1,22 @@
+# The makers' programs change often. Once a week, check that they still can't use their tools during a rewrite.
+name: AI tools stay off
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths: ['unix/lib/providers.sh', 'shared/kimi-agent.md', 'shared/system.txt', 'tests/ai-tools*', 'tests/ai-tools/**', '.github/workflows/ai-tools.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: pipx install uv
+      - run: bash tests/ai-tools.sh

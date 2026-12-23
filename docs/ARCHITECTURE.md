@@ -5,10 +5,12 @@ shared/     what every platform uses: AIs, styles, prompts, languages (plain tex
 unix/       the logic for macOS and Linux (bash)
   wordup.sh   the one command that menus and shortcuts run
   lib/        providers, models, styles, rewrite, connect, popup
+  limit.pl    runs an AI and stops it, with everything it started
 macos/      windows (JavaScript for Automation), Services menu items, installer part
 linux/      windows (Python and GTK 3), shortcuts, installer part
 windows/    the Windows app (C#, built on the person's computer by the compiler in Windows)
 tests/      tests for each platform, run by .github/workflows/test.yml
+  ai-tools.sh  checks with the real programs that the AIs can't use their tools (weekly, ai-tools.yml)
 ```
 
 ## Where things go when installed
@@ -18,15 +20,21 @@ tests/      tests for each platform, run by .github/workflows/test.yml
 | Settings | `~/.wordup/` | `%LOCALAPPDATA%\WordUp\` |
 | Program | `~/.wordup/app/` | `%LOCALAPPDATA%\WordUp\app\` |
 
-An update replaces only `app`. The settings are small text files with the same names everywhere:
-`provider.txt`, `models/<id>.txt`, `language.txt`, `first-style.txt`, `style.txt`, `custom.txt`.
+An update puts the new version together in `app.new`, tries it, and only then replaces `app`. The version before it stays
+in `app.old`, for `rollback`. The settings are small text files with the same names everywhere:
+`provider.txt`, `models/<id>.txt`, `language.txt`, `first-style.txt`, `style.txt`, `custom.txt`,
+`changes.txt`, `styles.tsv` (your own styles) and `styles/my-<n>.txt` (their instructions).
 
 ## Common changes
 
 - **Change a prompt:** edit the text files in `shared/`. No code changes.
 - **Add a language:** add a line to `shared/languages.txt`.
 - **Add a style:** add a line to `shared/styles.tsv` and a file in `shared/styles/`. Then add its id to
-  `instructions` in `unix/lib/styles.sh`, to the last `case` in `unix/lib/popup.sh`, and a width in `macos/window.js`.
+  `instructions` in `unix/lib/styles.sh` and a width in `macos/window.js`.
+- **Change how texts are compared:** it is written three times, in `macos/window.js`, `linux/changes.py` and
+  `windows/src/Changes.cs`. `tests/changes.tsv` holds examples that all three must pass.
+- **Make a release:** change `VERSION`, push, then `git tag v<version> && git push origin v<version>`. `release.yml` tests it
+  and publishes the files with their SHA-256 checksums. The web installers take the latest release, or `main` before the first one.
 - **Add an AI:** add a line to `shared/providers.tsv`. Then say how to run it without letting it use tools:
   `ask` in `unix/lib/providers.sh` and `Arguments` in `windows/src/Tools.cs`. List its models in
   `unix/lib/models.sh` and `RefreshModels`.

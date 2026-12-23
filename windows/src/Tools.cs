@@ -70,8 +70,11 @@ namespace WordUp
                         "--system-prompt", "You rewrite text exactly as the instructions say." });
                     break;
                 case "codex":
+                    // The sandbox stops it from changing files. Without these tools it can't read them either.
                     a.AddRange(new[] { "exec", "-s", "read-only", "--skip-git-repo-check", "--ephemeral",
+                        "-c", "web_search=disabled",
                         "--ignore-user-config", "--color", "never" });
+                    foreach (string feature in CodexTools()) a.AddRange(new[] { "--disable", feature });
                     break;
                 case "antigravity": a.AddRange(new[] { "-p", stdin, "--mode", "plan", "--sandbox" }); break;
                 case "gemini": a.AddRange(new[] { "-p", stdin, "--skip-trust", "-e", "none" }); break;
@@ -157,6 +160,7 @@ namespace WordUp
             info.EnvironmentVariables["VIBE_SESSION_LOGGING"] = "{\"enabled\":false}";
 
             using (Process process = Process.Start(info))
+            using (Job job = Windows ? new Job(process) : null)
             {
                 var output = new StringBuilder();
                 var errors = new StringBuilder();
@@ -176,10 +180,11 @@ namespace WordUp
                 while (!process.WaitForExit(100))
                 {
                     if (!cancel.IsCancellationRequested && DateTime.Now < end) continue;
-                    Kill(process);
+                    if (job == null || !job.Stop()) Kill(process);
                     cancel.ThrowIfCancellationRequested();
                     throw new Exception("It took longer than " + seconds + " seconds.");
                 }
+                if (job != null) job.Release();
                 process.WaitForExit();    // the rest of the output
                 string answer = output.ToString().Trim('\n', '\r');
                 if (process.ExitCode == 0 && answer.Trim() != "") return answer;
@@ -201,6 +206,17 @@ namespace WordUp
                 else process.Kill();
             }
             catch (Exception) { }         // it has just ended
+        }
+
+        // Codex ends with an error for a setting it doesn't know, so name only the ones that this version has.
+        static IEnumerable<string> CodexTools()
+        {
+            try
+            {
+                return Run(Find("codex"), "features list", "", 20, CancellationToken.None).Split('\n')
+                    .Select(l => Regex.Match(l, @"^\S+").Value).Where(f => Regex.IsMatch(f, "^(shell_tool|unified_exec|view_image)$")).ToList();
+            }
+            catch (Exception) { return new string[0]; }
         }
 
         // Names with "cloud" run on Ollama's servers, not here.

@@ -55,7 +55,7 @@ namespace WordUp
                     foreach (Provider p in Shared.Providers) Tools.RefreshModels(p);
                 else
                 {
-                    string text = new StreamReader(Console.OpenStandardInput(), utf8).ReadToEnd().Trim('\r', '\n');
+                    string text = new StreamReader(Console.OpenStandardInput(), utf8).ReadToEnd().TrimEnd('\r', '\n');
                     string style = args.Length > 1 ? args[1] : Settings.FirstStyle;
                     try { output.WriteLine(Rewriter.Rewrite(text, style, Enumerable.Empty<Version>(), CancellationToken.None)); }
                     catch (Exception e) { output.WriteLine(e.Message); return 1; }

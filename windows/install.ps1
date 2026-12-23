@@ -26,13 +26,58 @@ if ($Choice -eq 'uninstall') {
     return
 }
 
-# ---- Files. Everything in app\ is replaced, and the settings next to it stay.
+# Right after a program ends, Windows can hold its folder for a moment.
+function Move-Folder([string]$From, [string]$To) {
+    for ($i = 1; ; $i++) {
+        try { Move-Item -LiteralPath $From -Destination $To; return }
+        catch { if ($i -ge 10) { throw }; Start-Sleep -Milliseconds 500 }
+    }
+}
+
+# The version before the last update stays in app.old.
+if ($Choice -eq 'rollback') {
+    if (-not (Test-Path "$data\app.old")) { Write-Host 'There is no earlier version to go back to.'; exit 1 }
+    Stop-WordUp
+    if (Test-Path "$data\app.new") { Remove-Item "$data\app.new" -Recurse -Force }
+    Move-Folder $app "$data\app.new"
+    Move-Folder "$data\app.old" $app
+    Move-Folder "$data\app.new" "$data\app.old"
+    Start-Process $exe
+    $version = if (Test-Path "$app\VERSION") { (Get-Content "$app\VERSION" -Raw).Trim() } else { 'before 1.1' }
+    Write-Host "Back to version $version. Run this again to undo."
+    return
+}
+
+# ---- Files. Everything in app\ is replaced (the old one stays in app.old), and the settings next to it stay.
+# Put the new version together next to the old one, and only switch once it runs.
 Write-Host 'Building WordUp...'
+$new = Join-Path $data 'app.new'
+if (Test-Path $new) { Remove-Item $new -Recurse -Force }
+try {
+    & "$PSScriptRoot\build.ps1" $new
+    Copy-Item "$source\shared", "$source\VERSION", "$PSScriptRoot\connect.ps1" $new -Recurse
+    $check = Start-Process "$new\WordUp.exe" '--providers' -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$data\check.txt"
+    $works = $check.ExitCode -eq 0 -and (Select-String -Path "$data\check.txt" -Pattern '^custom\|' -Quiet)
+    Remove-Item "$data\check.txt"
+    if (-not $works) { throw 'The new version does not run here.' }
+}
+catch {
+    if (Test-Path $new) { Remove-Item $new -Recurse -Force -ErrorAction SilentlyContinue }
+    Write-Host "$($_.Exception.Message) Nothing was changed."
+    exit 1
+}
 Stop-WordUp
-if (Test-Path $app) { Remove-Item $app -Recurse -Force }
-& "$PSScriptRoot\build.ps1" $app
-Copy-Item "$source\shared" $app -Recurse
-Copy-Item "$PSScriptRoot\connect.ps1" $app
+if (Test-Path "$data\app.old") { Remove-Item "$data\app.old" -Recurse -Force }
+try {
+    if (Test-Path $app) { Move-Folder $app "$data\app.old" }
+    Move-Folder $new $app
+}
+catch {
+    if (-not (Test-Path $app) -and (Test-Path "$data\app.old")) { Move-Folder "$data\app.old" $app }
+    if (Test-Path $exe) { Start-Process $exe }
+    Write-Host "The update failed, so the earlier version stays. $($_.Exception.Message)"
+    exit 1
+}
 New-Item -ItemType Directory -Force "$data\models" | Out-Null
 if (-not (Test-Path "$data\style.txt")) { Copy-Item "$app\shared\styles\normal.txt" "$data\style.txt" }
 if (-not (Test-Path "$data\models\claude.txt")) { Set-Content "$data\models\claude.txt" 'haiku' }
@@ -79,7 +124,7 @@ Set-Content "$data\provider.txt" $Choice
 
 if ($Choice -eq 'custom' -and -not (Test-Path "$data\custom.txt")) {
     Write-Host 'Type the command to run. It gets the prompt on stdin.'
-    Write-Host 'Example for a model on your own computer: ollama run llama3.2'
+    Write-Host 'It should print only the answer.'
     [IO.File]::WriteAllText("$data\custom.txt", (Read-Host 'Command'))
 }
 
@@ -108,7 +153,7 @@ if (-not ($result -and $result.Ok)) {
 Invoke-WordUp '--models' | Out-Null
 Write-Host "  Before: $sample"
 Write-Host "  After:  $($result.Text)"
-Write-Host 'Done.'
+Write-Host "Done. This is WordUp $((Get-Content "$app\VERSION" -Raw).Trim())."
 Write-Host '  Select text and press Ctrl+Alt+Shift+R.'
 Write-Host '  If an app ignores that, copy the text and press Ctrl+Alt+Shift+C.'
 Write-Host '  To change the AI, the language or the style, press the gear in the popup.'

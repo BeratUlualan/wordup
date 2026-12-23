@@ -9,7 +9,7 @@ trap 'rm -rf "${HOME:?}"' EXIT
 mkdir -p "$HOME/.local/bin"
 cat > "$HOME/.local/bin/codex" <<'AI'
 #!/bin/bash
-if [ "$1" = debug ]; then echo '{"models":[{"slug":"one","visibility":"list"}]}'; else echo "answer to $(tail -n 2 | head -n 1)"; fi
+if [ "$1" = features ]; then exit; elif [ "$1" = debug ]; then echo '{"models":[{"slug":"one","visibility":"list"}]}'; else echo "answer to $(tail -n 2 | head -n 1)"; fi
 AI
 chmod +x "$HOME/.local/bin/codex"
 "$ROOT/install.sh" codex < /dev/null
@@ -26,6 +26,9 @@ done
 got="$(xclip -o -selection clipboard)"
 [ "$got" = "answer to selected words" ] || { echo "::error::The clipboard holds: $got"; exit 1; }
 echo "ok    rewrites the selection and copies the answer"
+"$ROOT/install.sh" codex < /dev/null > /dev/null
+"$ROOT/install.sh" rollback
+[ -d "$HOME/.wordup/app.old" ] || { echo "::error::The version before is gone"; exit 1; }
 "$ROOT/install.sh" uninstall
 [ ! -e "$HOME/.wordup" ]
 echo "All passed."

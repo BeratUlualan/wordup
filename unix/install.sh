@@ -14,6 +14,16 @@ esac
 # shellcheck source=/dev/null
 . "$SRC/$PLATFORM/install.sh"
 
+# The version before the last update stays in app.old.
+if [ "${1:-}" = rollback ]; then
+  [ -d "$DIR/app.old" ] || { echo "There is no earlier version to go back to."; exit 1; }
+  mv "$APP" "$DIR/app.new"
+  mv "$DIR/app.old" "$APP"
+  mv "$DIR/app.new" "$DIR/app.old"
+  echo "Back to version $(cat "$APP/VERSION" 2>/dev/null || echo "before 1.1"). Run this again to undo."
+  exit 0
+fi
+
 if [ "${1:-}" = uninstall ]; then
   platform_uninstall
   rm -rf "${DIR:?}"
@@ -25,14 +35,33 @@ PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export PATH
 platform_check
 
-# ---- Files. Everything in app/ is replaced, and the settings next to it stay.
+# ---- Files. Everything in app/ is replaced (the old one stays in app.old), and the settings next to it stay.
 platform_migrate
 mkdir -p "$DIR/empty" "$DIR/models"
-rm -rf "${APP:?}"
-mkdir -p "$APP"
-cp -R "$SRC/shared" "$SRC/unix" "$APP/"
-cp -R "$SRC/$PLATFORM" "$APP/platform"
-chmod +x "$APP/unix/wordup.sh"
+# Put the new version together next to the old one, and only switch once it runs.
+NEW="$DIR/app.new"
+rm -rf "${NEW:?}"
+trap 'rm -rf "${NEW:?}"' EXIT
+mkdir -p "$NEW"
+cp -R "$SRC/shared" "$SRC/unix" "$SRC/VERSION" "$NEW/"
+cp -R "$SRC/$PLATFORM" "$NEW/platform"
+chmod +x "$NEW/unix/wordup.sh"
+works() {
+  local file
+  for file in "$NEW"/unix/*.sh "$NEW"/unix/lib/*.sh "$NEW"/platform/*.sh; do bash -n "$file" || return 1; done
+  "$NEW/unix/wordup.sh" providers | grep '^custom|' >/dev/null && platform_test "$NEW"
+}
+if ! works; then
+  echo "This download is damaged or doesn't run here. Nothing was changed."
+  exit 1
+fi
+rm -rf "${DIR:?}/app.old"
+if [ -d "$APP" ]; then mv "$APP" "$DIR/app.old"; fi
+if ! mv "$NEW" "$APP"; then
+  [ ! -d "$DIR/app.old" ] || mv "$DIR/app.old" "$APP"
+  echo "The update failed. The earlier version is back."
+  exit 1
+fi
 printf '%s\n' "$PATH" > "$DIR/path.txt"   # menus and shortcuts start with a very short PATH
 [ -f "$DIR/style.txt" ] || cp "$APP/shared/styles/normal.txt" "$DIR/style.txt"
 [ -f "$DIR/models/claude.txt" ] || echo haiku > "$DIR/models/claude.txt"
@@ -101,4 +130,5 @@ fi
 wordup models >/dev/null 2>&1 || true   # lists for the settings window
 echo "  Before: $SAMPLE"
 echo "  After:  $result"
+echo "WordUp $(wordup version)"
 platform_done

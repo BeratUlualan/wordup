@@ -94,6 +94,15 @@ namespace WordUp
             return new Label { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 2), UseMnemonic = false };
         }
 
+        /// <summary>A small line in the middle that opens a web page.</summary>
+        public static LinkLabel Link(string text, string address)
+        {
+            var link = new LinkLabel { Text = text, AutoSize = true, LinkColor = SystemColors.GrayText, Anchor = AnchorStyles.None, TabStop = false, Margin = new Padding(3, 6, 3, 0) };
+            link.Font = new Font(SystemFonts.MessageBoxFont.FontFamily, SystemFonts.MessageBoxFont.Size * 0.9f);
+            link.LinkClicked += (s, e) => System.Diagnostics.Process.Start(address);
+            return link;
+        }
+
         public static TableLayoutPanel Table(int columns)
         {
             return new TableLayoutPanel { ColumnCount = columns, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Margin = Padding.Empty };

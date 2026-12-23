@@ -39,6 +39,9 @@ platform_check() {
   fi
 }
 
+# platform_test <folder>: does the new version run? It draws nothing.
+platform_test() { WORDUP_APP="$1" "$(find_python)" "$1/platform/window.py" test >/dev/null 2>&1; }
+
 platform_migrate() { :; }
 
 platform_uninstall() {

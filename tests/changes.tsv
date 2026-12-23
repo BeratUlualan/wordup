@@ -1,0 +1,14 @@
+# original	result	what is shown: [-removed] and [+added]. \n is a line break, none means not comparable
+do we have any jira stories?	Do we have any Jira stories?	[-do ][+Do ]we have any [-jira ][+Jira ]stories?
+I has a apple	I have an apple	I [-has a ][+have an ]apple
+Same text.	Same text.	Same text.
+one two	one two three	one two [+three]
+Its fine.	It's fine.	[-Its ][+It's ]fine.
+first line\nsecond lines	first line\n\nsecond line	first line\n\nsecond [-lines ][+line]
+Merhaba, yarin geliyorum	Merhaba, yarın geliyorum.	Merhaba, [-yarin ][+yarın ]geliyorum[+.]
+我们有任何故事	我们有故事	我们有[-任何]故事
+do we have stories	Hikâyemiz var mı acaba	none
+really very good	good	[-really very ]good
+  keep edges 	  keep edges 	  keep edges 
+see TEAM-12 at https://a.b/c now	see TEAM-13 at https://a.b/c now	see [-TEAM-12 ][+TEAM-13 ]at https://a.b/c now
+to work on them?	to work on?	to work on[- them]?

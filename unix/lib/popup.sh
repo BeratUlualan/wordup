@@ -10,7 +10,12 @@ settings() {
   [ -s "$DIR/model-lists/$id.txt" ] || (refresh_models "$id")
   refresh_all_models </dev/null >/dev/null 2>&1 &
   while IFS= read -r line; do args[${#args[@]}]="$line"; done < <(list_providers)
+  mkdir -p "$DIR/styles"
   ui settings "$DIR" "${args[@]}" 2>>"$DIR/last-error.txt"
+  for line in "$DIR"/styles/my-*.txt; do      # removed styles
+    id="$(basename "$line" .txt)"
+    is_style "$id" || rm -f "$line"
+  done
 }
 
 kill_tree() {
@@ -23,6 +28,7 @@ kill_tree() {
 # Sets text. Returns 0 when it worked, 1 when it failed and 2 when the user pressed Cancel.
 rewrite_with_progress() {
   local work busy status=0
+  : > "$TMP/busy"
   rewrite > "$TMP/out" &
   work=$!
   ui busy "Rewriting with $(field "$(current_provider)" 2)..." \
@@ -40,7 +46,7 @@ rewrite_with_progress() {
   # The window is a child of $busy, so ending $busy alone would leave it on screen.
   kill_tree $busy
   wait $busy 2>/dev/null
-  text="$(cat "$TMP/out")"
+  text="$(cat "$TMP/out"; echo x)"; text="${text%x}"   # keeps line breaks at the end
   return $status
 }
 
@@ -120,11 +126,10 @@ popup() {
     # Every version remembers the text it came from, so work on from the one on screen.
     if [ $kind = result ]; then input="${originals[$((at - 1))]}"; fi
     case "$button" in
-      Edit) input="$(cat "$TMP/edited")"; style="${styles[$((at - 1))]}" ;;
+      Edit) input="$(cat "$TMP/edited"; echo x)"; input="${input%x}"; style="${styles[$((at - 1))]}" ;;
       Copy) printf '%s' "${texts[$((at - 1))]}" | write_clipboard; return 0 ;;
       Retry) if [ $kind = result ]; then style="${styles[$((at - 1))]}"; fi ;;
-      shorter|formal|friendly|grammar|prompt) style="$button" ;;
-      *) return 0 ;;
+      *) is_style "$button" || return 0; style="$button" ;;
     esac
   done
 }

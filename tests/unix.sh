@@ -17,6 +17,7 @@ if [ "$1" = debug ]; then
   echo '{"models":[{"slug":"one","visibility":"list"},{"slug":"secret","visibility":"hide"},{"slug":"two","visibility":"list"}]}'
   exit
 fi
+[ "$1" = exec ] || exit 0
 [ ! -f "$T/slow" ] || sleep 20
 [ ! -f "$T/fail" ] || { echo "Not logged in" >&2; exit 1; }
 cat > "$T/prompt"
@@ -102,10 +103,22 @@ for id in grok kimi mistral ollama; do
 done
 echo codex > "$WORDUP_DIR/provider.txt"
 
-echo "my text" > "$T/selection"
+printf 'my text' > "$T/selection"
 popup selection "Copy 1"
 is "copies" "$(cat "$T/clipboard")" "v1 of my text"
 is "the Rewriting window goes away" "$(pgrep -f "sleep 20.25" | wc -l | tr -d ' ')" 0
+popup selection "$(printf 'shorter 1\nnormal 2\nCopy 3')"
+is "Normal rewrites too, after another style" "$(cat "$T/clipboard")" "v2 of my text"
+printf '  my text\n\n' > "$T/selection"
+popup selection "Copy 1"
+is "keeps spaces and line breaks around the text" "$(cat "$T/clipboard"; echo x)" "$(printf '  v1 of   my text\n\nx')"
+printf 'my text' > "$T/selection"
+mkdir -p "$WORDUP_DIR/styles"
+printf 'my-1\tPirate\n' > "$WORDUP_DIR/styles.tsv"
+echo "Write like a pirate." > "$WORDUP_DIR/styles/my-1.txt"
+popup selection "$(printf 'my-1 1\nCopy 2')"
+is "your own style is used alone" "$(grep -c 'like a pirate' "$T/prompt") $(grep -c 'concise and natural' "$T/prompt")" "1 0"
+is "a style that was removed becomes Normal" "$(echo hi | wordup print my-9) $(grep -c 'concise and natural' "$T/prompt")" "v1 of hi 1"
 popup clipboard "Copy 1"
 is "rewrites the clipboard" "$(cat "$T/clipboard")" "v1 of copied text"
 popup selection "$(printf 'Retry 1\nRetry 2\nCopy 2')"
@@ -122,6 +135,14 @@ rm -f "$T/fail"
 touch "$T/slow"
 popup selection ""
 is "cancel stops the AI" "$(cat "$T/clipboard") $(pgrep -f "$HOME/.local/bin/codex" | wc -l | tr -d ' ')" "nothing copied 0"
+
+rm -f "$T/slow"
+# When the time is up, nothing that the AI started may stay.
+printf '#!/bin/bash\nsleep 31.25 & sleep 31.25\n' > "$T/hangs"
+chmod +x "$T/hangs"
+perl "$ROOT/unix/limit.pl" 1 "$T/hangs"
+is "a timeout stops everything" "$? $(pgrep -f 'sleep 31.25' | wc -l | tr -d ' ')" "142 0"
+is "exit codes pass through" "$(perl "$ROOT/unix/limit.pl" 5 sh -c 'exit 7'; echo $?)" 7
 
 [ $failed = 0 ] && echo "All passed."
 exit $failed

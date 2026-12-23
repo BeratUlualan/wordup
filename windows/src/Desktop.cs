@@ -66,7 +66,8 @@ namespace WordUp
                 if (!down) break;
                 Thread.Sleep(20);
             }
-            object before = Clip.Try(() => Keep());
+            SavedClipboard before = SavedClipboard.Keep();
+            if (before == null) return "";
             uint number = GetClipboardSequenceNumber();
             // Ctrl+Insert copies like Ctrl+C. In a terminal, Ctrl+C without a selection would stop the program there.
             var keys = new[] { Press(Control, 0), Press(Insert, Extended), Press(Insert, Extended | Up), Press(Control, Up) };
@@ -74,20 +75,8 @@ namespace WordUp
             for (int i = 0; i < 40 && GetClipboardSequenceNumber() == number; i++) Thread.Sleep(20);
             if (GetClipboardSequenceNumber() == number) return "";
             Thread.Sleep(50);
-            string text = Clip.Read();
-            if (before != null) Clip.Try(() => { Clipboard.SetDataObject(before, true); return ""; });
-            return text;
-        }
-
-        // What was on the clipboard, to put it back
-        static object Keep()
-        {
-            if (Clipboard.ContainsText()) return Clipboard.GetText();
-            if (Clipboard.ContainsImage()) return Clipboard.GetImage();
-            if (!Clipboard.ContainsFileDropList()) return null;
-            var data = new DataObject();
-            data.SetFileDropList(Clipboard.GetFileDropList());
-            return data;
+            try { return Clip.Read(); }
+            finally { before.PutBack(); }
         }
     }
 

@@ -5,6 +5,7 @@
 # wordup.sh connect     install the chosen AI's tool if needed and sign in (in a terminal)
 # wordup.sh models      refresh the lists of models that settings offers
 # wordup.sh providers   list the AIs, for the installer
+# wordup.sh version     which version this is
 # wordup.sh print       rewrite stdin to stdout
 # A second word picks the style: normal, shorter, formal, friendly, grammar or prompt.
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,15 +28,19 @@ input=""
 tried=""   # versions already shown in this style, so that Retry gives a new one
 style="${2:-$(cat "$DIR/first-style.txt" 2>/dev/null)}"
 style="${style:-normal}"
+is_style "$style" || style=normal   # it was removed
 
 case "$mode" in
+  version) cat "$APP/VERSION" ;;
   providers) list_providers ;;
   models) refresh_all_models ;;
   connect) connect ;;
-  print) input="$(cat)"; rewrite ;;
+  print) input="$(cat)"; rewrite; status=$?; echo; exit $status ;;
   settings) [ "$(settings)" != Connect ] || open_connect ;;
   selection|clipboard)
-    if [ "$mode" = clipboard ]; then input="$(read_clipboard)"; else input="$(read_selection)"; fi
+    # $(...) drops line breaks at the end. The x keeps them.
+    if [ "$mode" = clipboard ]; then input="$(read_clipboard; echo x)"; else input="$(read_selection; echo x)"; fi
+    input="${input%x}"
     # Work in the background, so that the app you are in never waits.
     popup </dev/null >/dev/null 2>&1 & ;;
   *) echo "Unknown command: $mode" >&2; exit 2 ;;

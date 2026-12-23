@@ -3,14 +3,17 @@
 // osascript -l JavaScript window.js result <AI name> <n> <style> <original> <text>...  -> a word and the version on screen,
 //     such as "Copy 2". The word is Copy, Retry, Edit, Settings, Close or a style.
 // osascript -l JavaScript window.js edit <file> <text>                  -> Saved (in the file) or Close
+// osascript -l JavaScript window.js test                                 -> ok, without drawing anything
 // osascript -l JavaScript window.js settings <folder> <id|name|installed>...   -> Saved, Connect or Close
 ObjC.import('Cocoa');
 
 let app, handler;
 const actions = {};       // tag -> what to do without closing the window
-const CLOSE = 1, RETRY = 2, COPY = 3, SETTINGS = 4, CONNECT = 5, PREVIOUS = 6, NEXT = 7, EDIT = 8, PICK = 9;
+const CLOSE = 1, RETRY = 2, COPY = 3, SETTINGS = 4, CONNECT = 5, PREVIOUS = 6, NEXT = 7, EDIT = 8, PICK = 9,
+  CHANGES = 10, NOTE = 11, PICK_STYLE = 12, REMOVE_STYLE = 13;
 const WIDTHS = [68, 70, 68, 80, 78, 86];     // of the style buttons
-let STYLES = [], LANGUAGES = [], SAME = '';
+const MOST_STYLES = 8;                       // of your own
+let STYLES = [], MINE = [], LANGUAGES = [], SAME = '';
 
 function env(name) { return $.NSProcessInfo.processInfo.environment.objectForKey($(name)).js; }
 
@@ -23,6 +26,12 @@ function loadShared() {
   });
   LANGUAGES = readFile(dir + 'languages.txt').split('\n');
   SAME = LANGUAGES[0];
+  // Your own styles are next to the other settings.
+  const own = env('WORDUP_DIR');
+  MINE = !own ? [] : readFile(own + '/styles.tsv').split('\n').filter(Boolean).map(function (l, i) {
+    const p = l.split('\t');
+    return { id: p[0], name: p[1], tip: 'Your own style: ' + p[1], tag: 40 + i, text: readFile(own + '/styles/' + p[0] + '.txt') };
+  });
 }
 
 function start() {
@@ -56,7 +65,17 @@ function start() {
 }
 
 function makeWindow(title, w, h) {
-  const win = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, w, h), 1 | 2, 2, false);
+  // The background goes on behind the title bar, so the window is higher by that much.
+  const bar = $.NSWindow.frameRectForContentRectStyleMask($.NSMakeRect(0, 0, w, h), 1 | 2).size.height - h;
+  const all = $.NSMakeRect(0, 0, w, h + bar);
+  const win = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(all, 1 | 2 | (1 << 15), 2, false);
+  win.setTitlebarAppearsTransparent(true);
+  // Frosted glass, as in the menus of macOS. "Reduce transparency" in System Settings makes it solid.
+  const glass = $.NSVisualEffectView.alloc.initWithFrame(all);
+  glass.setMaterial(6);                          // the material of popovers
+  glass.setBlendingMode(0);                      // shows what is behind the window
+  glass.setState(1);                             // also while another app is in front
+  win.setContentView(glass);
   // The standard red button, wired to the same action as Close and Cancel.
   const red = win.standardWindowButton(0);
   red.setTag(CLOSE);
@@ -213,8 +232,9 @@ function readFile(path) {
   const s = $.NSString.stringWithContentsOfFileEncodingError($(path), 4, null);
   return s.isNil() ? '' : s.js.trim();
 }
-function writeFile(path, text) {
-  if (!$(text.trim() + '\n').writeToFileAtomicallyEncodingError($(path), true, 4, null)) throw new Error('Could not write ' + path);
+function writeFile(path, text) { writeExactly(path, text.trim() + '\n'); }
+function writeExactly(path, text) {
+  if (!$(text).writeToFileAtomicallyEncodingError($(path), true, 4, null)) throw new Error('Could not write ' + path);
 }
 
 function addTop(win, text, w, h) {
@@ -230,6 +250,65 @@ function textHeight(text) {
     return n + Math.max(1, Math.ceil((l.length + wide) / 62));
   }, 0);
   return Math.min(360, lines * 19 + 8);
+}
+
+// ---- Which words changed between the original and the rewrite. linux/changes.py and
+// windows/src/Changes.cs do the same, and tests/changes.tsv holds examples that all three must pass.
+const PUNCTUATION = '!-/:-@\\[-`{-~\\u2018\\u2019\\u201c\\u201d\\u00ab\\u00bb\\u2026\\u2013\\u2014\\u3001\\u3002\\uff01\\uff0c\\uff1f';
+const CJK = '\\u3040-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff';
+const WORD = '[^\\s' + PUNCTUATION + CJK + ']+';
+// A word (with - ' . _ / @ : inside it), one Chinese or Japanese character, or one sign. Then the space after it.
+const UNIT = '(' + WORD + "(?:['\\u2019._@/:-]+" + WORD + ')*|\\S)(\\s*)';
+
+// [[' ', kept], ['-', removed], ['+', added], ...], or null if comparing says nothing useful.
+function changes(before, after) {
+  function split(text) {
+    const found = [], unit = new RegExp(UNIT, 'g');
+    for (let m = unit.exec(text); m; m = unit.exec(text)) found.push(m);
+    return found;
+  }
+  const a = split(before), b = split(after), n = a.length, m = b.length;
+  if (n * m > 4000000) return null;
+  const best = [];
+  for (let i = 0; i <= n; i++) best.push(new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      best[i][j] = a[i][1] === b[j][1] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+    }
+  }
+  if (best[0][0] * 5 < m) return null;           // nearly all of it is new, as in a translation
+  const parts = [], start = /^\s*/.exec(after)[0];
+  let removed = '', added = '', i = 0, j = 0;
+  let gap = false;                               // was there a space before what was removed?
+  if (start) parts.push([' ', start]);
+  function flush() {
+    if (removed) {
+      removed = removed.replace(/\s+/g, ' ');
+      if (added && !/ $/.test(removed)) removed += ' ';
+      if (gap && parts.length && !/\s$/.test(parts[parts.length - 1][1])) removed = ' ' + removed;
+      parts.push(['-', removed]);
+    }
+    if (added) parts.push(['+', added]);
+    removed = added = '';
+  }
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i][1] === b[j][1]) {
+      flush();
+      const last = parts[parts.length - 1];
+      if (last && last[0] === ' ') last[1] += b[j][0]; else parts.push([' ', b[j][0]]);
+      i += 1;
+      j += 1;
+    } else if (j === m || (i < n && best[i + 1][j] >= best[i][j + 1])) {
+      if (!removed) gap = i > 0 && a[i - 1][2] !== '';
+      removed += a[i][0];
+      i += 1;
+    } else {
+      added += b[j][0];
+      j += 1;
+    }
+  }
+  flush();
+  return parts;
 }
 
 function showBusy(message) {
@@ -273,49 +352,107 @@ function showEdit(file, text) {
   quick.setKeyEquivalentModifierMask(1 << 20);
   quick.setTransparent(true);
   if (show(win) !== COPY || !view.string.js.trim()) return 'Close';
-  writeFile(file, view.string.js);
+  writeExactly(file, view.string.js);             // with its spaces and line breaks
   return 'Saved';
 }
 
+// The text on screen, with the changes marked or without.
+function drawText(view, pieces) {
+  const store = view.textStorage;
+  view.setString($(pieces.map(function (p) { return p[1]; }).join('')));
+  const everything = $.NSMakeRange(0, Number(store.length));
+  // The names of these attributes are their values in AppKit.
+  store.removeAttributeRange($('NSBackgroundColor'), everything);
+  store.removeAttributeRange($('NSStrikethrough'), everything);
+  store.addAttributeValueRange($('NSColor'), $.NSColor.labelColor, everything);
+  store.addAttributeValueRange($('NSFont'), $.NSFont.systemFontOfSize(14), everything);
+  let from = 0;
+  pieces.forEach(function (p) {
+    const range = $.NSMakeRange(from, p[1].length);
+    from += p[1].length;
+    if (p[0] === '+') store.addAttributeValueRange($('NSBackgroundColor'), $.NSColor.systemGreenColor.colorWithAlphaComponent(0.28), range);
+    if (p[0] === '-') {
+      store.addAttributeValueRange($('NSStrikethrough'), $(1), range);
+      store.addAttributeValueRange($('NSColor'), $.NSColor.systemRedColor, range);
+    }
+  });
+}
+
 function showResult(name, at, versions) {
-  const w = 520;
-  const th = Math.max.apply(null, versions.map(function (v) { return textHeight(v.text); })), h = th + 146;
+  const w = 520, own = Math.ceil(MINE.length / 4) * 32;       // the rows of your own styles
+  const th = Math.max.apply(null, versions.map(function (v) { return textHeight(v.text.trim()); })), h = th + 162 + own;
   const win = makeWindow('WordUp', w, h);
   addTop(win, name, w, h);
 
   const old = addLabel(win, '', 18, h - 50, w - 68, 16);
   old.cell.setLineBreakMode(4);                  // cut long text with ...
   addIcon(win, 'pencil.pdf', '\u270E\uFE0E', EDIT, w - 42, h - 54, 24, 22, 'e', 'Edit the original text').setBordered(false);
-  const view = addText(win, versions[at - 1].text, 15, 92, w - 30, th, false);
+  // What is above the text stays at the top when the window grows.
+  for (let i = 0; i < Number(win.contentView.subviews.count); i++) win.contentView.subviews.objectAtIndex(i).setAutoresizingMask(8);
+  const view = addText(win, versions[at - 1].text, 15, 108 + own, w - 30, th, false);
+  view.enclosingScrollView.setAutoresizingMask(16);
 
-  let x = 20;
-  const buttons = STYLES.map(function (s, i) {
-    const b = addButton(win, s.name, s.tag, x, 54, s.w, 26, '');
+  function addStyle(s, i, x, y, width) {
+    const b = addButton(win, s.name, s.tag, x, y, width, 26, '');
     b.setButtonType(1);                          // stays pressed for the style on screen
     b.setControlSize(1);
     b.setFont($.NSFont.systemFontOfSize(11));
+    b.cell.setLineBreakMode(4);
+    if (i < 9) return withKey(b, String(i + 1), s.tip);
+    b.setToolTip($(s.tip));
+    return b;
+  }
+  let x = 20;
+  const all = STYLES.concat(MINE), buttons = STYLES.map(function (s, i) {
+    const b = addStyle(s, i, x, 70 + own, s.w);
     x += s.w + 6;
-    return withKey(b, String(i + 1), s.tip);
-  });
+    return b;
+  }).concat(MINE.map(function (s, i) {
+    return addStyle(s, STYLES.length + i, 20 + (i % 4) * 121, 70 + own - 32 * (Math.floor(i / 4) + 1), 115);
+  }));
 
   addEscape(win);
-  withKey(addButton(win, 'Retry', RETRY, w - 208, 14, 90, 30, ''), 'r', 'Same style, different wording');
-  addButton(win, 'Copy', COPY, w - 110, 14, 90, 30, '\r').setToolTip($('Copy and close  (Return)'));
+  const compare = withKey(addButton(win, 'Changes', CHANGES, w - 306, 30, 90, 30, ''), 'd', 'Show what changed');
+  compare.setButtonType(1);
+  withKey(addButton(win, 'Retry', RETRY, w - 208, 30, 90, 30, ''), 'r', 'Same style, different wording');
+  addButton(win, 'Copy', COPY, w - 110, 30, 90, 30, '\r').setToolTip($('Copy and close  (Return)'));
+
+  const about = readFile(env('WORDUP_APP') + '/shared/note.txt').split('\n');
+  const note = addButton(win, about[0], NOTE, 20, 8, w - 40, 16, '');
+  note.setBordered(false);
+  note.setFont($.NSFont.systemFontOfSize(10));
+  note.setToolTip($('Learn more'));
+  try { note.setContentTintColor($.NSColor.secondaryLabelColor); } catch (e) { /* before macOS 10.14 */ }
+  actions[NOTE] = function () { $.NSWorkspace.sharedWorkspace.openURL($.NSURL.URLWithString($(about[1]))); };
 
   let previous, next, count;
   if (versions.length > 1) {
-    previous = addIcon(win, 'chevron.left', '\u25C0\uFE0E', PREVIOUS, 20, 14, 40, 30, '[', 'Earlier version');
+    previous = addIcon(win, 'chevron.left', '\u25C0\uFE0E', PREVIOUS, 20, 30, 40, 30, '[', 'Earlier version');
     // A plain button, because buttons center their text on every Mac.
-    count = addButton(win, '', 0, 62, 17, 64, 24, '');
+    count = addButton(win, '', 0, 62, 33, 64, 24, '');
     count.setBordered(false);
     count.setEnabled(false);
     count.setFont($.NSFont.systemFontOfSize(11));
-    next = addIcon(win, 'chevron.right', '\u25B6\uFE0E', NEXT, 128, 14, 40, 30, ']', 'Later version');
+    next = addIcon(win, 'chevron.right', '\u25B6\uFE0E', NEXT, 128, 30, 40, 30, ']', 'Later version');
+  }
+
+  const remembered = env('WORDUP_DIR') + '/changes.txt';
+  let marked = readFile(remembered) === 'on', height = th;
+  function grow(to) {
+    const f = win.frame;
+    win.setFrameDisplay($.NSMakeRect(f.origin.x, f.origin.y - (to - height), f.size.width, f.size.height + to - height), true);
+    height = to;
   }
   function draw() {
-    const v = versions[at - 1];
-    STYLES.forEach(function (s, i) { buttons[i].setState(s.id === v.style ? 1 : 0); });
-    view.setString($(v.text));
+    // Spaces and line breaks around the text are copied, but not shown.
+    const v = versions[at - 1], text = v.text.trim(), pieces = changes(v.original.trim(), text);
+    all.forEach(function (s, i) { buttons[i].setState(s.id === v.style ? 1 : 0); });
+    compare.setEnabled(pieces !== null);
+    compare.setState(marked && pieces ? 1 : 0);
+    compare.setToolTip($(pieces ? 'Show what changed  (\u2318D)' : 'Too different to compare'));
+    const shown = marked && pieces ? pieces : [[' ', text]];
+    grow(Math.max(th, textHeight(shown.map(function (p) { return p[1]; }).join(''))));
+    drawText(view, shown);
     old.setStringValue($('Original: ' + v.original.trim().replace(/\s+/g, ' ').slice(0, 300)));
     old.setToolTip($(v.original.slice(0, 2000)));
     if (count) {
@@ -326,14 +463,19 @@ function showResult(name, at, versions) {
   }
   actions[PREVIOUS] = function () { if (at > 1) { at -= 1; draw(); } };
   actions[NEXT] = function () { if (at < versions.length) { at += 1; draw(); } };
+  actions[CHANGES] = function () {
+    marked = !marked;
+    try { writeFile(remembered, marked ? 'on' : ''); } catch (e) { /* only this window, then */ }
+    draw();
+  };
   draw();
 
-  const code = show(win), style = STYLES.find(function (s) { return s.tag === code; });
+  const code = show(win), style = all.find(function (s) { return s.tag === code; });
   return (style ? style.id : { 2: 'Retry', 3: 'Copy', 4: 'Settings', 8: 'Edit' }[code] || 'Close') + ' ' + at;
 }
 
 function showSettings(dir, list) {
-  const w = 480, h = 506, win = makeWindow('WordUp settings', w, h);
+  const w = 480, h = 566, win = makeWindow('WordUp settings', w, h);
   const current = readFile(dir + '/provider.txt'), models = {};
   list.forEach(function (p) { models[p.id] = readFile(dir + '/models/' + p.id + '.txt'); });
 
@@ -359,15 +501,75 @@ function showSettings(dir, list) {
   const custom = addField(win, readFile(dir + '/custom.txt'), 18, h - 162, w - 36, 24);
   addLabel(win, 'First rewrite (the popup has buttons for the others)', 18, h - 188, 440, 16);
   const first = $.NSPopUpButton.alloc.initWithFramePullsDown($.NSMakeRect(14, h - 218, w - 28, 26), false);
-  STYLES.forEach(function (s) { first.addItemWithTitle($(s.name)); });
-  const firstId = readFile(dir + '/first-style.txt');
-  first.selectItemAtIndex(Math.max(0, STYLES.findIndex(function (s) { return s.id === firstId; })));
   win.contentView.addSubview(first);
   addLabel(win, 'Write in (pick a language, or type one). Grammar never translates.', 18, h - 242, 440, 16);
   const language = addCombo(win, 18, h - 269, w - 34, 26);
   fillCombo(language, LANGUAGES, readFile(dir + '/language.txt') || SAME);
-  addLabel(win, 'How to rewrite (not used by Grammar and AI prompt)', 18, h - 296, 440, 16);
-  const style = addText(win, readFile(dir + '/style.txt'), 18, 76, w - 36, h - 376, true);
+
+  // One text box for the instructions of all styles that can be changed: the common ones, then your own.
+  addLabel(win, 'How to rewrite in', 18, h - 296, 440, 16);
+  const which = $.NSPopUpButton.alloc.initWithFramePullsDown($.NSMakeRect(14, h - 326, w - 28, 26), false);
+  which.setTag(PICK_STYLE);
+  which.setTarget(handler);
+  which.setAction('act:');
+  win.contentView.addSubview(which);
+  const title = addField(win, '', 18, h - 356, w - 134, 24);
+  title.setPlaceholderString($('Name of your style'));
+  const remove = addButton(win, 'Remove', REMOVE_STYLE, w - 110, h - 359, 94, 30, '');
+  const style = addText(win, '', 18, 76, w - 36, h - 438, true);
+  const common = { name: 'Normal, Shorter, Formal and Friendlier', text: readFile(dir + '/style.txt') };
+  const mine = MINE.map(function (s) { return { id: s.id, name: s.name, text: s.text }; });
+  let editing = common, firstId = readFile(dir + '/first-style.txt');
+
+  function choices() { return STYLES.concat(mine); }
+  function keepStyle() {
+    firstId = (choices()[Number(first.indexOfSelectedItem)] || STYLES[0]).id;
+    editing.text = style.string.js;
+    if (editing === common) return;
+    // Menus can't hold the same name twice.
+    const wanted = title.stringValue.js.replace(/\s+/g, ' ').trim().slice(0, 24) || 'My style';
+    const taken = choices().filter(function (s) { return s !== editing; }).map(function (s) { return s.name; });
+    let name = wanted;
+    for (let n = 2; taken.indexOf(name) >= 0; n++) name = wanted + ' ' + n;
+    editing.name = name;
+  }
+  function showStyles() {
+    first.removeAllItems;
+    choices().forEach(function (s) { first.addItemWithTitle($(s.name)); });
+    first.selectItemAtIndex(Math.max(0, choices().findIndex(function (s) { return s.id === firstId; })));
+    which.removeAllItems;
+    [common].concat(mine).forEach(function (s) { which.addItemWithTitle($(s.name)); });
+    if (mine.length < MOST_STYLES) which.addItemWithTitle($('New style...'));
+    which.selectItemAtIndex(mine.indexOf(editing) + 1);
+    title.setStringValue($(editing === common ? '' : editing.name));
+    title.setEnabled(editing !== common);
+    remove.setEnabled(editing !== common);
+    style.setString($(editing.text));
+  }
+  firstId = firstId || STYLES[0].id;
+  showStyles();
+  actions[PICK_STYLE] = function () {
+    const picked = Number(which.indexOfSelectedItem);
+    keepStyle();
+    if (picked > mine.length) {
+      const last = mine.reduce(function (n, s) { return Math.max(n, Number(s.id.slice(3)) || 0); }, 0);
+      editing = { id: 'my-' + (last + 1), name: '', text: readFile(env('WORDUP_APP') + '/shared/styles/normal.txt') };
+      mine.push(editing);
+      title.setStringValue($('My style'));
+      style.setString($(editing.text));
+      keepStyle();                               // gives it a name that is free
+    } else {
+      editing = picked === 0 ? common : mine[picked - 1];
+    }
+    showStyles();
+    win.makeFirstResponder(editing === common ? style : title);
+  };
+  actions[REMOVE_STYLE] = function () {
+    keepStyle();
+    mine.splice(mine.indexOf(editing), 1);
+    editing = common;
+    showStyles();
+  };
   addLabel(win, 'Shortcuts: System Settings > Keyboard > Keyboard Shortcuts > Services', 18, 52, 450, 16);
 
   const pick = actions[PICK] = function () {
@@ -383,18 +585,25 @@ function showSettings(dir, list) {
   if (code !== COPY && code !== CONNECT) return 'Close';
 
   pick();
+  keepStyle();
   Object.keys(models).forEach(function (id) { writeFile(dir + '/models/' + id + '.txt', models[id]); });
   const lang = language.stringValue.js.replace(/\s+/g, ' ').trim();
   writeFile(dir + '/language.txt', lang === SAME ? '' : lang);
-  writeFile(dir + '/first-style.txt', STYLES[Number(first.indexOfSelectedItem)].id);
+  writeFile(dir + '/first-style.txt', firstId);
   writeFile(dir + '/custom.txt', custom.stringValue.js);
-  if (style.string.js.trim()) writeFile(dir + '/style.txt', style.string.js);
+  if (common.text.trim()) writeFile(dir + '/style.txt', common.text);
+  mine.forEach(function (s) { writeFile(dir + '/styles/' + s.id + '.txt', s.text.trim() || common.text); });
+  writeFile(dir + '/styles.tsv', mine.map(function (s) { return s.id + '\t' + s.name; }).join('\n'));
   writeFile(dir + '/provider.txt', list[index].id);
   return code === CONNECT ? 'Connect' : 'Saved';
 }
 
 function run(argv) {
   loadShared();
+  if (argv[0] === 'test') {
+    if (STYLES.length < 2 || LANGUAGES.length < 2 || !readFile(env('WORDUP_APP') + '/shared/note.txt')) throw new Error('Files are missing');
+    return 'ok';
+  }
   start();
   if (argv[0] === 'settings') {
     return showSettings(argv[1], argv.slice(2).map(function (s) {

@@ -14,6 +14,9 @@ remove_services() {
 
 platform_check() { :; }
 
+# platform_test <folder>: does the new version run? It draws nothing.
+platform_test() { WORDUP_APP="$1" osascript -l JavaScript "$1/platform/window.js" test >/dev/null 2>&1; }
+
 platform_uninstall() {
   remove_services
   rm -rf "${HOME:?}/.ai-rewrite" "${HOME:?}/.claude-rewrite"

@@ -29,12 +29,18 @@ list_providers() {
   done
 }
 
-# Stop a command that takes too long.
+# Stop a command that takes too long, and everything it started.
 SECONDS_ALLOWED=90
-limit() { perl -e 'alarm shift; exec @ARGV or exit 127' "$SECONDS_ALLOWED" "$@"; }
+limit() { perl "$APP/unix/limit.pl" "$SECONDS_ALLOWED" "$@"; }
+
+# Codex ends with an error for a setting it doesn't know, so name only the ones that this version has.
+codex_without_tools() {
+  SECONDS_ALLOWED=10
+  limit codex features list 2>/dev/null </dev/null | awk '$1 ~ /^(shell_tool|unified_exec|view_image)$/ { print "--disable\n" $1 }'
+}
 
 ask() {   # ask <provider> <instructions> <text>
-  local model prompt answer
+  local model prompt answer line off=()
   model="$(cat "$DIR/models/$1.txt" 2>/dev/null)"
   prompt="$2
 
@@ -44,7 +50,10 @@ $3"
       printf '%s\n' "$3" | limit claude -p --safe-mode --tools "" --no-session-persistence \
         ${model:+--model "$model"} --system-prompt "$2" ;;
     codex)
+      # The sandbox stops it from changing files. Without these tools it can't read them either.
+      while IFS= read -r line; do off[${#off[@]}]="$line"; done < <(codex_without_tools)
       printf '%s\n' "$prompt" | limit codex exec -s read-only --skip-git-repo-check --ephemeral \
+        -c web_search=disabled ${off[@]+"${off[@]}"} \
         --ignore-user-config --color never ${model:+-m "$model"} - ;;
     antigravity)
       limit agy -p "$prompt" --mode plan --sandbox ${model:+--model "$model"} </dev/null ;;
