@@ -234,6 +234,8 @@ function addText(win, text, x, y, w, h, editable) {
 function show(win, noFocus) {
   app.activateIgnoringOtherApps(true);
   win.makeKeyAndOrderFront($());
+  // docs/screenshots.sh takes a picture of the window with this number.
+  if (env('WORDUP_WINDOW')) writeFile(env('WORDUP_WINDOW'), String(win.windowNumber));
   if (noFocus) win.makeFirstResponder($());      // so that Return presses the main button instead of typing
   const code = Number(app.runModalForWindow(win));
   rememberPlace(win);

@@ -72,6 +72,29 @@ Point at a button to see its keyboard shortcut. Esc closes the popup without cop
 Return copies. While you type in the text, use Cmd + Return, or Ctrl + Enter on Windows and Linux.
 Drag an edge to make the popup larger. It keeps that size.
 
+### Examples of every style
+
+These are sample texts, and an AI's wording will differ. On the left is **Clean**, on the right the same result with **Changes**.
+
+| Clean | Changes |
+|---|---|
+| **Normal**: clear and natural, in your own tone | |
+| <img src="docs/styles/normal-off.png" width="400" alt="Normal, Clean"> | <img src="docs/styles/normal-on.png" width="400" alt="Normal, Changes"> |
+| **Shorter**: every point in fewer words | |
+| <img src="docs/styles/shorter-off.png" width="400" alt="Shorter, Clean"> | <img src="docs/styles/shorter-on.png" width="400" alt="Shorter, Changes"> |
+| **Formal**: more professional | |
+| <img src="docs/styles/formal-off.png" width="400" alt="Formal, Clean"> | <img src="docs/styles/formal-on.png" width="400" alt="Formal, Changes"> |
+| **Friendlier**: warmer, still fine for work | |
+| <img src="docs/styles/friendly-off.png" width="400" alt="Friendlier, Clean"> | <img src="docs/styles/friendly-on.png" width="400" alt="Friendlier, Changes"> |
+| **Grammar**: fixes mistakes only | |
+| <img src="docs/styles/grammar-off.png" width="400" alt="Grammar, Clean"> | <img src="docs/styles/grammar-on.png" width="400" alt="Grammar, Changes"> |
+| **AI prompt**: turns a rough request into a clear one | |
+| <img src="docs/styles/prompt-off.png" width="400" alt="AI prompt, Clean"> | <img src="docs/styles/prompt-on.png" width="400" alt="AI prompt, Changes"> |
+
+**Translation:** two languages can't be compared, so **Changes** is off.
+
+<img src="docs/styles/translate.png" width="400" alt="A translation from Turkish to English">
+
 ### AI can make mistakes
 
 A rewrite can change a detail, leave something out or sound sure about something wrong. Read it before you send it.

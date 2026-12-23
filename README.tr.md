@@ -72,6 +72,29 @@ Bir düğmenin kısayolunu görmek için üzerine gelin. Esc, kopyalamadan kapat
 Return kopyalar. Metnin içine yazarken Cmd + Return, Windows ve Linux'ta Ctrl + Enter kullanın.
 Pencereyi kenarından çekip büyütebilirsiniz, boyutunu hatırlar.
 
+### Stillere göre örnekler
+
+Örnek metinlerdir, yapay zekânın cevabı farklı olabilir. Solda **Clean**, sağda aynı sonucun **Changes** görünümü var.
+
+| Clean | Changes |
+|---|---|
+| **Normal**: net ve doğal, sizin üslubunuzla | |
+| <img src="docs/styles/normal-off.png" width="400" alt="Normal, Clean"> | <img src="docs/styles/normal-on.png" width="400" alt="Normal, Changes"> |
+| **Shorter**: aynı noktalar, daha az kelime | |
+| <img src="docs/styles/shorter-off.png" width="400" alt="Shorter, Clean"> | <img src="docs/styles/shorter-on.png" width="400" alt="Shorter, Changes"> |
+| **Formal**: daha resmî | |
+| <img src="docs/styles/formal-off.png" width="400" alt="Formal, Clean"> | <img src="docs/styles/formal-on.png" width="400" alt="Formal, Changes"> |
+| **Friendlier**: daha sıcak, ama işe uygun | |
+| <img src="docs/styles/friendly-off.png" width="400" alt="Friendlier, Clean"> | <img src="docs/styles/friendly-on.png" width="400" alt="Friendlier, Changes"> |
+| **Grammar**: yalnızca hataları düzeltir | |
+| <img src="docs/styles/grammar-off.png" width="400" alt="Grammar, Clean"> | <img src="docs/styles/grammar-on.png" width="400" alt="Grammar, Changes"> |
+| **AI prompt**: kaba bir isteği netleştirir | |
+| <img src="docs/styles/prompt-off.png" width="400" alt="AI prompt, Clean"> | <img src="docs/styles/prompt-on.png" width="400" alt="AI prompt, Changes"> |
+
+**Çeviri:** iki dil karşılaştırılamadığı için **Changes** kapalıdır.
+
+<img src="docs/styles/translate.png" width="400" alt="Türkçeden İngilizceye çeviri">
+
 ### Yapay zekâ hata yapabilir
 
 Yeni metin bir ayrıntıyı değiştirebilir, bir şeyi atlayabilir veya yanlış bir şeyi kesinmiş gibi yazabilir. Göndermeden önce
